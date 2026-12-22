@@ -1,0 +1,165 @@
+import React, { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import type { AppRoute, UserProfile } from '../types/marketplace.ts';
+
+interface NavbarProps {
+  brandName: string;
+  route: AppRoute;
+  cartCount: number;
+  userProfile: UserProfile | null;
+  onNavigate: (route: AppRoute) => void;
+}
+
+export function Navbar({
+  brandName,
+  route,
+  cartCount,
+  userProfile,
+  onNavigate,
+}: NavbarProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const go = (next: AppRoute) => {
+    setMobileOpen(false);
+    onNavigate(next);
+  };
+
+  const navLinkClass = (active: boolean) =>
+    `text-sm font-medium whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
+      active
+        ? 'text-[#166534] border-b border-[#166534]'
+        : 'text-[#526056] hover:text-[#142018]'
+    }`;
+
+  const accountRoute: AppRoute = !userProfile
+    ? { page: 'auth' }
+    : userProfile.role === 'admin'
+      ? { page: 'admin-dashboard' }
+      : userProfile.role === 'seller'
+        ? { page: 'seller-dashboard' }
+        : { page: 'customer-dashboard' };
+
+  const accountLabel = !userProfile
+    ? 'Sign in'
+    : userProfile.role === 'admin'
+      ? 'Admin'
+      : userProfile.role === 'seller'
+        ? 'Seller'
+        : 'Account';
+
+  return (
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#E4E7E2]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <button
+          type="button"
+          onClick={() => go({ page: 'home' })}
+          className="font-display text-xl font-bold tracking-tight text-[#14532D] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#166534]"
+        >
+          {brandName}
+        </button>
+
+        <nav className="hidden md:flex items-center gap-7">
+          <button
+            type="button"
+            onClick={() => go({ page: 'shop' })}
+            className={navLinkClass(route.page === 'shop' || route.page === 'product')}
+          >
+            Shop
+          </button>
+          <button
+            type="button"
+            onClick={() => go({ page: 'categories' })}
+            className={navLinkClass(route.page === 'categories')}
+          >
+            Categories
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              go(userProfile?.role === 'seller' ? { page: 'seller-dashboard' } : { page: 'seller-register' })
+            }
+            className={navLinkClass(
+              route.page === 'seller-register' || route.page === 'seller-dashboard',
+            )}
+          >
+            Sell
+          </button>
+          <button
+            type="button"
+            onClick={() => go(accountRoute)}
+            className={navLinkClass(
+              route.page === 'auth' ||
+                route.page === 'customer-dashboard' ||
+                route.page === 'admin-dashboard',
+            )}
+          >
+            {accountLabel}
+          </button>
+        </nav>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => go({ page: 'cart' })}
+            className="px-4 py-2 text-sm font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors whitespace-nowrap shrink-0 tabular-nums"
+          >
+            {cartCount > 0 ? `Cart (${cartCount})` : 'Cart'}
+          </button>
+
+          <button
+            type="button"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            onClick={() => setMobileOpen((prev) => !prev)}
+            className="md:hidden p-2 text-[#142018] rounded-lg hover:bg-[#F2F4F0] transition-colors"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <nav className="md:hidden border-t border-[#E4E7E2] bg-white px-4 py-3 flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => go({ page: 'shop' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Shop all foodstuff
+          </button>
+          <button
+            type="button"
+            onClick={() => go({ page: 'categories' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Categories
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              go(userProfile?.role === 'seller' ? { page: 'seller-dashboard' } : { page: 'seller-register' })
+            }
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Sell on {brandName}
+          </button>
+          <button
+            type="button"
+            onClick={() => go(accountRoute)}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            {accountLabel}
+          </button>
+          {userProfile && (
+            <button
+              type="button"
+              onClick={() => go({ page: 'customer-dashboard', tab: 'orders' })}
+              className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#526056] rounded-lg hover:bg-[#F2F4F0]"
+            >
+              My orders
+            </button>
+          )}
+        </nav>
+      )}
+    </header>
+  );
+}

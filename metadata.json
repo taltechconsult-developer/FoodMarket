@@ -1,0 +1,6 @@
+{
+  "name": "FoodMarket",
+  "description": "A multi-vendor Nigerian foodstuff e-commerce marketplace connecting verified sellers with customers across Lagos and beyond, featuring multi-vendor cart splitting, 10% automated commission tracking, Paystack payments, and role-based dashboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

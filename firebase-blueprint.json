@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user account and role profile (private PII restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "enum": ["customer", "seller", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Address": {
+      "title": "Address",
+      "description": "Customer saved delivery address stored under /users/{uid}/addresses.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 60 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "street": { "type": "string", "maxLength": 240 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "instructions": { "type": "string", "maxLength": 300 },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "recipientName", "phone", "street", "city", "state", "isDefault", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Marketplace foodstuff category.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "slug": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 240 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "sortOrder"]
+    },
+    "Seller": {
+      "title": "Seller",
+      "description": "Public vendor storefront profile without bank details or identity numbers.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "slug": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 600 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "deliveryFee": { "type": "number" },
+        "deliveryPolicy": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "businessName", "slug", "city", "state", "deliveryFee", "status", "createdAt", "updatedAt"]
+    },
+    "SellerPrivate": {
+      "title": "SellerPrivate",
+      "description": "PII-isolated seller payout bank info, address, and verification documents.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "businessAddress": { "type": "string", "maxLength": 240 },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "accountName": { "type": "string", "maxLength": 120 },
+        "accountNumber": { "type": "string", "maxLength": 20 },
+        "idDocumentType": { "type": "string", "maxLength": 60 },
+        "idDocumentRef": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fullName", "email", "phone", "businessAddress", "bankName", "accountName", "accountNumber", "idDocumentType", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Foodstuff listing belonging to a vendor.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "categoryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "minOrderQty": { "type": "integer" },
+        "stock": { "type": "integer" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "location": { "type": "string", "maxLength": 80 },
+        "featured": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "isNewArrival": { "type": "boolean" },
+        "isSpecialOffer": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "unavailable"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "sellerName", "categoryId", "categoryName", "name", "description", "price", "unit", "minOrderQty", "stock", "imageUrl", "location", "status", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Parent multi-vendor customer order.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "deliveryAddress": { "type": "string", "maxLength": 240 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "deliveryInstructions": { "type": "string", "maxLength": 400 },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "total": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionTotal": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["card", "bank_transfer", "paystack"] },
+        "paymentReference": { "type": "string", "maxLength": 100 },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "processing", "completed", "cancelled", "disputed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerId", "customerName", "customerEmail", "customerPhone", "deliveryAddress", "city", "state", "subtotal", "deliveryFee", "total", "commissionRate", "commissionTotal", "paymentMethod", "paymentReference", "paymentStatus", "status", "createdAt", "updatedAt"]
+    },
+    "SubOrder": {
+      "title": "SubOrder",
+      "description": "Vendor-specific sub-order split from a parent multi-vendor order.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 32 },
+        "deliveryAddress": { "type": "string", "maxLength": 240 },
+        "city": { "type": "string", "maxLength": 80 },
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "grossAmount": { "type": "number" },
+        "commissionRate": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "netSellerAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "refunded"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "preparing", "ready", "dispatched", "delivered", "cancelled", "refunded"] },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "deliveryNote": { "type": "string", "maxLength": 300 },
+        "commissionRecorded": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderNumber", "customerId", "customerName", "customerPhone", "deliveryAddress", "city", "sellerId", "sellerName", "subtotal", "deliveryFee", "grossAmount", "commissionRate", "commissionAmount", "netSellerAmount", "paymentStatus", "status", "commissionRecorded", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial ledger record for payments, commissions, seller earnings, payouts, and refunds.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "subOrderId": { "type": "string", "maxLength": 128 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["payment", "commission", "seller_earning", "payout", "refund"] },
+        "amount": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "netAmount": { "type": "number" },
+        "reference": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "type", "amount", "reference", "status", "createdAt"]
+    },
+    "Payout": {
+      "title": "Payout",
+      "description": "Seller settlement payout request.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "accountName": { "type": "string", "maxLength": 120 },
+        "accountNumber": { "type": "string", "maxLength": 20 },
+        "reference": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "approved", "completed", "rejected"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "sellerName", "amount", "bankName", "accountName", "accountNumber", "reference", "status", "createdAt", "updatedAt"]
+    },
+    "Refund": {
+      "title": "Refund",
+      "description": "Customer refund or cancellation dispute record.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subOrderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "processed"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "subOrderId", "orderNumber", "customerId", "sellerId", "amount", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer product review tied to a verified purchase.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "sellerId", "orderId", "customerId", "customerName", "rating", "comment", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Order-scoped customer and vendor communication message.",
+      "type": "object",
+      "properties": {
+        "subOrderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["customer", "seller", "admin"] },
+        "body": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subOrderId", "customerId", "sellerId", "senderId", "senderName", "senderRole", "body", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Publicly readable non-secret marketplace configuration.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "supportEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "supportPhone": { "type": "string", "maxLength": 40 },
+        "commissionRate": { "type": "number" },
+        "defaultDeliveryFee": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" },
+        "deliveryPolicy": { "type": "string", "maxLength": 800 },
+        "paystackMode": { "type": "string", "enum": ["test", "live"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "commissionRate", "defaultDeliveryFee", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrative and financial audit trail.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "action": { "type": "string", "maxLength": 100 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/User" }, "description": "User profiles" },
+    "/users/{uid}/addresses/{addressId}": { "schema": { "$ref": "#/entities/Address" }, "description": "Saved customer addresses" },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Product categories" },
+    "/sellers/{sellerId}": { "schema": { "$ref": "#/entities/Seller" }, "description": "Public vendor storefronts" },
+    "/seller_private/{sellerId}": { "schema": { "$ref": "#/entities/SellerPrivate" }, "description": "Private vendor KYC & bank accounts" },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Marketplace products" },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Parent multi-vendor customer orders" },
+    "/subOrders/{subOrderId}": { "schema": { "$ref": "#/entities/SubOrder" }, "description": "Vendor sub-orders" },
+    "/transactions/{txId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Financial ledger entries" },
+    "/payouts/{payoutId}": { "schema": { "$ref": "#/entities/Payout" }, "description": "Seller payouts" },
+    "/refunds/{refundId}": { "schema": { "$ref": "#/entities/Refund" }, "description": "Customer refunds" },
+    "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Verified product reviews" },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Order-scoped chat messages" },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "Global platform configuration" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Admin and financial audit logs" }
+  }
+}

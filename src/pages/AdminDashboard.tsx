@@ -1,0 +1,655 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import { Database, Download, Trash2, X } from 'lucide-react';
+import { IMAGES, formatDate, formatNaira } from '../lib/constants.ts';
+import {
+  adminConfirmPaymentAndRecordCommission,
+  adminUpdatePayoutStatus,
+  adminUpdateProduct,
+  adminUpdateRefundStatus,
+  adminUpdateSellerStatus,
+  deleteProductDoc,
+  downloadTransactionsCsv,
+  loadAdminWorkspaceData,
+  removeCategory,
+  saveCategory,
+  savePlatformSettings,
+  seedDemoMarketplaceData,
+} from '../lib/marketplaceService.ts';
+import type {
+  AuditLog,
+  Category,
+  Order,
+  PayoutRequest,
+  PlatformSettings,
+  Product,
+  RefundRequest,
+  Review,
+  SellerPrivate,
+  SellerProfile,
+  SubOrder,
+  TransactionRecord,
+  UserProfile,
+} from '../types/marketplace.ts';
+import { KpiMetric, StatusLabel } from '../components/UiPrimitives.tsx';
+
+export function AdminDashboard({
+  settings,
+  onSettingsUpdated,
+  onCatalogUpdated,
+}: {
+  settings: PlatformSettings;
+  onSettingsUpdated: (next: PlatformSettings) => void;
+  onCatalogUpdated: () => Promise<void>;
+}) {
+  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState('');
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [sellers, setSellers] = useState<SellerProfile[]>([]);
+  const [sellerPrivateMap, setSellerPrivateMap] = useState<Record<string, SellerPrivate>>({});
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [subOrders, setSubOrders] = useState<SubOrder[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [refunds, setRefunds] = useState<RefundRequest[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [paystackInfo, setPaystackInfo] = useState<{ paystackConfigured: boolean; paystackMode: string } | null>(null);
+
+  // Category form
+  const [catName, setCatName] = useState('');
+  const [catDesc, setCatDesc] = useState('');
+  const [catOrder, setCatOrder] = useState('13');
+
+  // Platform settings form
+  const [formSettings, setFormSettings] = useState<PlatformSettings>(settings);
+
+  const loadWorkspace = async () => {
+    setLoading(true);
+    try {
+      const data = await loadAdminWorkspaceData();
+      setUsers(data.users);
+      setSellers(data.sellers);
+      setSellerPrivateMap(data.sellerPrivateMap);
+      setProducts(data.products);
+      setCategories(data.categories);
+      setOrders(data.orders);
+      setSubOrders(data.subOrders);
+      setTransactions(data.transactions);
+      setPayouts(data.payouts);
+      setRefunds(data.refunds);
+      setReviews(data.reviews);
+      setAuditLogs(data.auditLogs);
+      const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
+      if (h) setPaystackInfo(h);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, []);
+
+  const paidVolume = useMemo(
+    () => orders.filter((o) => o.paymentStatus === 'paid').reduce((s, o) => s + o.total, 0),
+    [orders],
+  );
+  const totalCommission = useMemo(
+    () => transactions.filter((t) => t.type === 'commission').reduce((s, t) => s + (t.commissionAmount || 0), 0),
+    [transactions],
+  );
+
+  const chartData = useMemo(() => {
+    const grouped = new Map<string, { label: string; volume: number; commission: number }>();
+    for (const o of orders) {
+      const key = formatDate(o.createdAt);
+      const entry = grouped.get(key) || { label: key, volume: 0, commission: 0 };
+      entry.volume += o.total;
+      entry.commission += o.paymentStatus === 'paid' ? o.commissionTotal : 0;
+      grouped.set(key, entry);
+    }
+    if (grouped.size === 0) {
+      return [
+        { label: 'No orders yet', volume: 0, commission: 0 },
+      ];
+    }
+    return Array.from(grouped.values()).slice(-7);
+  }, [orders]);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E4E7E2]">
+        <div>
+          <p className="text-xs font-medium text-[#166534] mb-1">Administration Console</p>
+          <h1 className="font-display text-3xl font-bold text-[#142018]">
+            {settings.brandName} Operations
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              await seedDemoMarketplaceData();
+              setFeedback('Seeded 12 categories, 3 demo vendors, and 15 sample Nigerian foodstuff products.');
+              await loadWorkspace();
+              await onCatalogUpdated();
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium border border-[#D4DAD0] bg-white rounded-lg hover:bg-[#F8F9F7] whitespace-nowrap"
+          >
+            <Database className="w-3.5 h-3.5 text-[#166534]" />
+            Seed demo catalog
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadWorkspace()}
+            className="px-4 py-2 text-xs font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D] whitespace-nowrap"
+          >
+            Refresh data
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-6 flex items-center gap-1 p-1 bg-[#ECEFE9] rounded-lg w-full overflow-x-auto">
+        {(
+          [
+            ['overview', 'Overview'],
+            ['sellers', `Sellers (${sellers.length})`],
+            ['products', `Products (${products.length})`],
+            ['categories', `Categories (${categories.length})`],
+            ['orders', `Orders (${orders.length})`],
+            ['financials', 'Ledger'],
+            ['payouts', `Payouts (${payouts.length})`],
+            ['refunds', `Refunds (${refunds.length})`],
+            ['settings', 'Settings'],
+            ['audit', 'Audit log'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors shrink-0 ${
+              tab === id ? 'bg-white text-[#142018] shadow-sm' : 'text-[#526056] hover:text-[#142018]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {feedback && (
+        <div className="mt-5 px-4 py-3 text-sm bg-[#ECFDF3] text-[#14532D] rounded-lg flex justify-between items-center">
+          <span>{feedback}</span>
+          <button type="button" onClick={() => setFeedback('')}><X className="w-4 h-4" /></button>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="py-12 text-sm text-[#526056]">Loading marketplace operations...</p>
+      ) : (
+        <>
+          {tab === 'overview' && (
+            <div className="mt-8 space-y-8">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiMetric label="Customers" value={String(users.length)} />
+                <KpiMetric label="Sellers" value={String(sellers.length)} subtext={`${sellers.filter((s) => s.status === 'pending').length} pending approval`} />
+                <KpiMetric label="Paid sales volume" value={formatNaira(paidVolume)} accent="green" />
+                <KpiMetric label="Platform commission" value={formatNaira(totalCommission)} subtext={`Rate: ${settings.commissionRate}%`} accent="orange" />
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiMetric label="Products" value={String(products.length)} subtext={`${products.filter((p) => p.status === 'pending').length} pending review`} />
+                <KpiMetric label="Pending payouts" value={String(payouts.filter((p) => p.status === 'pending').length)} />
+                <KpiMetric label="Refund requests" value={String(refunds.filter((r) => r.status === 'pending').length)} />
+                <KpiMetric label="Reviews" value={String(reviews.length)} />
+              </div>
+
+              <div className="bg-white border border-[#E4E7E2] rounded-xl p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                  <h2 className="font-display text-lg font-semibold text-[#142018]">Order volume & commission</h2>
+                  <p className="text-xs text-[#526056]">
+                    Paystack status:{' '}
+                    <strong className={paystackInfo?.paystackConfigured ? 'text-[#166534]' : 'text-[#EA580C]'}>
+                      {paystackInfo?.paystackConfigured ? `Configured (${paystackInfo.paystackMode})` : 'Awaiting PAYSTACK_SECRET_KEY'}
+                    </strong>
+                  </p>
+                </div>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#ECEFE9" />
+                      <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#526056' }} />
+                      <YAxis tick={{ fontSize: 12, fill: '#526056' }} />
+                      <Tooltip formatter={(val) => formatNaira(Number(val))} />
+                      <Bar dataKey="volume" name="Order volume" fill="#166534" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="commission" name="Commission" fill="#EA580C" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'sellers' && (
+            <div className="mt-8 space-y-4">
+              {sellers.length === 0 ? (
+                <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">
+                  No seller records yet. Click “Seed demo catalog” to add sample Nigerian vendors.
+                </p>
+              ) : (
+                sellers.map((s) => {
+                  const priv = sellerPrivateMap[s.id];
+                  return (
+                    <article key={s.id} className="bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-3">
+                      <div className="flex flex-wrap justify-between gap-4 items-start">
+                        <div>
+                          <p className="text-base font-semibold text-[#142018]">
+                            {s.businessName} {s.isDemo ? '· Demo' : ''}
+                          </p>
+                          <p className="text-xs text-[#526056]">
+                            {s.city}, {s.state} · Delivery {formatNaira(s.deliveryFee)} · <StatusLabel status={s.status} />
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {(['approved', 'rejected', 'suspended'] as const).map((status) => (
+                            <button
+                              key={status}
+                              type="button"
+                              onClick={async () => {
+                                await adminUpdateSellerStatus(s.id, status);
+                                setFeedback(`${s.businessName} set to ${status}.`);
+                                await loadWorkspace();
+                                await onCatalogUpdated();
+                              }}
+                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D4DAD0] hover:border-[#166534] capitalize"
+                            >
+                              {status === 'approved' ? 'Approve' : status === 'rejected' ? 'Reject' : 'Suspend'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {priv && (
+                        <div className="pt-3 border-t border-[#ECEFE9] text-xs text-[#526056] grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <span>Contact: {priv.fullName} · {priv.phone}</span>
+                          <span>Bank: {priv.bankName} · {priv.accountNumber}</span>
+                          <span>ID: {priv.idDocumentType} ({priv.idDocumentRef})</span>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {tab === 'products' && (
+            <div className="mt-8 bg-white border border-[#E4E7E2] rounded-xl overflow-hidden overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#F8F9F7] text-xs text-[#526056] text-left">
+                  <tr>
+                    <th className="px-5 py-3 font-medium">Product</th>
+                    <th className="px-5 py-3 font-medium">Seller</th>
+                    <th className="px-5 py-3 font-medium">Price</th>
+                    <th className="px-5 py-3 font-medium">Status</th>
+                    <th className="px-5 py-3 font-medium text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#ECEFE9]">
+                  {products.map((p) => (
+                    <tr key={p.id}>
+                      <td className="px-5 py-3.5 font-medium text-[#142018]">{p.name} ({p.unit})</td>
+                      <td className="px-5 py-3.5 text-xs text-[#526056]">{p.sellerName}</td>
+                      <td className="px-5 py-3.5 font-mono tabular-nums">{formatNaira(p.price)}</td>
+                      <td className="px-5 py-3.5"><StatusLabel status={p.status} /></td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminUpdateProduct(p.id, { status: 'approved' });
+                            setFeedback(`Approved ${p.name}.`);
+                            await loadWorkspace();
+                            await onCatalogUpdated();
+                          }}
+                          className="text-xs font-medium text-[#166534] hover:underline"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminUpdateProduct(p.id, { featured: !p.featured });
+                            setFeedback(`${p.featured ? 'Removed from' : 'Added to'} featured.`);
+                            await loadWorkspace();
+                            await onCatalogUpdated();
+                          }}
+                          className="text-xs font-medium text-[#EA580C] hover:underline"
+                        >
+                          {p.featured ? 'Unfeature' : 'Feature'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteProductDoc(p.id);
+                            setFeedback(`Removed ${p.name}.`);
+                            await loadWorkspace();
+                            await onCatalogUpdated();
+                          }}
+                          className="text-xs text-[#B91C1C]"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'categories' && (
+            <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-7 bg-white border border-[#E4E7E2] rounded-xl divide-y divide-[#ECEFE9]">
+                {categories.map((c) => (
+                  <div key={c.id} className="px-5 py-3.5 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-medium text-[#142018]">{c.name}</p>
+                      <p className="text-xs text-[#526056]">{c.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await removeCategory(c.id);
+                        await loadWorkspace();
+                        await onCatalogUpdated();
+                      }}
+                      className="text-xs text-[#B91C1C] hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await saveCategory({
+                    name: catName,
+                    slug: catName,
+                    description: catDesc,
+                    imageUrl: IMAGES.rice,
+                    sortOrder: Number(catOrder) || 13,
+                  });
+                  setCatName('');
+                  setCatDesc('');
+                  setFeedback('Category saved.');
+                  await loadWorkspace();
+                  await onCatalogUpdated();
+                }}
+                className="lg:col-span-5 bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-4"
+              >
+                <h2 className="font-display text-lg font-semibold text-[#142018]">Add category</h2>
+                <input required value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Category name" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+                <input required value={catDesc} onChange={(e) => setCatDesc(e.target.value)} placeholder="Short description" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+                <input type="number" value={catOrder} onChange={(e) => setCatOrder(e.target.value)} placeholder="Sort order" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+                <button type="submit" className="w-full py-2.5 text-sm font-medium text-white bg-[#166534] rounded-lg">Save category</button>
+              </form>
+            </div>
+          )}
+
+          {tab === 'orders' && (
+            <div className="mt-8 space-y-4">
+              {orders.length === 0 ? (
+                <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">No customer orders yet.</p>
+              ) : (
+                orders.map((o) => {
+                  const subs = subOrders.filter((s) => s.orderId === o.id);
+                  return (
+                    <article key={o.id} className="bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-3">
+                      <div className="flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                          <p className="font-mono text-sm font-semibold text-[#142018]">
+                            {o.orderNumber} {o.isDemo ? '· Demo' : ''}
+                          </p>
+                          <p className="text-xs text-[#526056]">
+                            {o.customerName} ({o.customerEmail}) · Ref: {o.paymentReference} · {formatNaira(o.total)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <StatusLabel status={o.paymentStatus} />
+                          <StatusLabel status={o.status} />
+                          {o.paymentStatus !== 'paid' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await adminConfirmPaymentAndRecordCommission(o, subs);
+                                setFeedback(`Confirmed payment & recorded ${o.commissionRate}% commission for ${o.orderNumber}.`);
+                                await loadWorkspace();
+                              }}
+                              className="px-3 py-1.5 text-xs font-medium text-white bg-[#166534] rounded-md"
+                            >
+                              Verify & record commission
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-xs text-[#526056] space-y-1 pt-2 border-t border-[#ECEFE9]">
+                        {subs.map((s) => (
+                          <div key={s.id} className="flex justify-between">
+                            <span>Sub-order: {s.sellerName} ({s.status})</span>
+                            <span className="font-mono tabular-nums">
+                              Gross {formatNaira(s.grossAmount)} · Fee {formatNaira(s.commissionAmount)} · Net {formatNaira(s.netSellerAmount)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {tab === 'financials' && (
+            <div className="mt-8 space-y-4">
+              <div className="flex justify-between items-center">
+                <h2 className="font-display text-lg font-semibold text-[#142018]">Commission & transaction ledger</h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void downloadTransactionsCsv(
+                      transactions.map((t) => ({
+                        reference: t.reference,
+                        type: t.type,
+                        sellerName: t.sellerName || t.sellerId,
+                        amount: t.amount,
+                        commissionAmount: t.commissionAmount || 0,
+                        netAmount: t.netAmount || 0,
+                        status: t.status,
+                        date: formatDate(t.createdAt),
+                      })),
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-white border border-[#D4DAD0] rounded-lg"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export CSV
+                </button>
+              </div>
+              <div className="bg-white border border-[#E4E7E2] rounded-xl overflow-hidden overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-[#F8F9F7] text-xs text-[#526056] text-left">
+                    <tr>
+                      <th className="px-5 py-3 font-medium">Reference</th>
+                      <th className="px-5 py-3 font-medium">Type</th>
+                      <th className="px-5 py-3 font-medium">Seller</th>
+                      <th className="px-5 py-3 font-medium">Gross</th>
+                      <th className="px-5 py-3 font-medium">Commission</th>
+                      <th className="px-5 py-3 font-medium">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECEFE9]">
+                    {transactions.length === 0 ? (
+                      <tr><td colSpan={6} className="px-5 py-8 text-center text-[#526056]">No ledger entries recorded yet.</td></tr>
+                    ) : (
+                      transactions.map((tx) => (
+                        <tr key={tx.id}>
+                          <td className="px-5 py-3 font-mono text-xs">{tx.reference}</td>
+                          <td className="px-5 py-3 capitalize">{tx.type}</td>
+                          <td className="px-5 py-3 text-xs">{tx.sellerName || tx.sellerId}</td>
+                          <td className="px-5 py-3 font-mono tabular-nums">{formatNaira(tx.amount)}</td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-[#EA580C]">{formatNaira(tx.commissionAmount || 0)}</td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-[#166534]">{formatNaira(tx.netAmount || 0)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {tab === 'payouts' && (
+            <div className="mt-8 bg-white border border-[#E4E7E2] rounded-xl overflow-hidden overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-[#F8F9F7] text-xs text-[#526056] text-left">
+                  <tr>
+                    <th className="px-5 py-3 font-medium">Seller</th>
+                    <th className="px-5 py-3 font-medium">Amount</th>
+                    <th className="px-5 py-3 font-medium">Account</th>
+                    <th className="px-5 py-3 font-medium">Status</th>
+                    <th className="px-5 py-3 font-medium text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#ECEFE9]">
+                  {payouts.length === 0 ? (
+                    <tr><td colSpan={5} className="px-5 py-8 text-center text-[#526056]">No seller payout requests yet.</td></tr>
+                  ) : (
+                    payouts.map((py) => (
+                      <tr key={py.id}>
+                        <td className="px-5 py-3 font-medium">{py.sellerName}</td>
+                        <td className="px-5 py-3 font-mono tabular-nums">{formatNaira(py.amount)}</td>
+                        <td className="px-5 py-3 text-xs text-[#526056]">{py.bankName} · {py.accountNumber}</td>
+                        <td className="px-5 py-3"><StatusLabel status={py.status} /></td>
+                        <td className="px-5 py-3 text-right space-x-2">
+                          <button type="button" onClick={async () => { await adminUpdatePayoutStatus(py, 'completed', 'Settled via bank transfer'); await loadWorkspace(); }} className="text-xs font-medium text-[#166534] hover:underline">Mark paid</button>
+                          <button type="button" onClick={async () => { await adminUpdatePayoutStatus(py, 'rejected', 'Declined after review'); await loadWorkspace(); }} className="text-xs font-medium text-[#B91C1C] hover:underline">Reject</button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'refunds' && (
+            <div className="mt-8 space-y-3">
+              {refunds.length === 0 ? (
+                <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">No refund requests.</p>
+              ) : (
+                refunds.map((r) => (
+                  <div key={r.id} className="bg-white border border-[#E4E7E2] rounded-xl p-5 flex flex-wrap justify-between items-center gap-4">
+                    <div>
+                      <p className="font-mono text-sm font-semibold">{r.orderNumber} · {formatNaira(r.amount)}</p>
+                      <p className="text-xs text-[#526056] mt-0.5">{r.reason}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <StatusLabel status={r.status} />
+                      <button type="button" onClick={async () => { await adminUpdateRefundStatus(r, 'processed', 'Refund processed by admin.'); await loadWorkspace(); }} className="text-xs font-medium text-[#166534] hover:underline">Approve & process</button>
+                      <button type="button" onClick={async () => { await adminUpdateRefundStatus(r, 'rejected', 'Did not meet refund criteria.'); await loadWorkspace(); }} className="text-xs font-medium text-[#B91C1C] hover:underline">Reject</button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === 'settings' && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await savePlatformSettings({
+                  brandName: formSettings.brandName,
+                  tagline: formSettings.tagline,
+                  supportEmail: formSettings.supportEmail,
+                  supportPhone: formSettings.supportPhone,
+                  commissionRate: Number(formSettings.commissionRate),
+                  defaultDeliveryFee: Number(formSettings.defaultDeliveryFee),
+                  freeDeliveryThreshold: Number(formSettings.freeDeliveryThreshold),
+                  deliveryPolicy: formSettings.deliveryPolicy,
+                  paystackMode: formSettings.paystackMode,
+                });
+                onSettingsUpdated(formSettings);
+                setFeedback('Platform settings and commission percentage updated.');
+              }}
+              className="mt-8 max-w-2xl bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-4"
+            >
+              <h2 className="font-display text-lg font-semibold text-[#142018]">Marketplace & commission settings</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#526056] mb-1">Brand name</label>
+                  <input value={formSettings.brandName} onChange={(e) => setFormSettings({ ...formSettings, brandName: e.target.value })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#526056] mb-1">Commission percentage (%)</label>
+                  <input type="number" min={0} max={50} step={0.5} value={formSettings.commissionRate} onChange={(e) => setFormSettings({ ...formSettings, commissionRate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#526056] mb-1">Default delivery fee (₦)</label>
+                  <input type="number" min={0} value={formSettings.defaultDeliveryFee} onChange={(e) => setFormSettings({ ...formSettings, defaultDeliveryFee: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#526056] mb-1">Free delivery threshold (₦)</label>
+                  <input type="number" min={0} value={formSettings.freeDeliveryThreshold} onChange={(e) => setFormSettings({ ...formSettings, freeDeliveryThreshold: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#526056] mb-1">Delivery policy</label>
+                <textarea rows={3} value={formSettings.deliveryPolicy} onChange={(e) => setFormSettings({ ...formSettings, deliveryPolicy: e.target.value })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+              </div>
+              <div className="p-4 bg-[#F8F9F7] rounded-lg text-xs text-[#526056] leading-relaxed">
+                <strong>Paystack Server Credentials:</strong> Set <code className="font-mono">PAYSTACK_SECRET_KEY</code> and <code className="font-mono">PAYSTACK_WEBHOOK_SECRET</code> in your server environment Secrets panel. Webhook endpoint: <code className="font-mono">/api/webhooks/paystack</code>.
+              </div>
+              <button type="submit" className="px-5 py-2.5 text-sm font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D]">
+                Save settings
+              </button>
+            </form>
+          )}
+
+          {tab === 'audit' && (
+            <div className="mt-8 bg-white border border-[#E4E7E2] rounded-xl divide-y divide-[#ECEFE9]">
+              {auditLogs.length === 0 ? (
+                <p className="p-8 text-sm text-[#526056]">No audit events logged yet.</p>
+              ) : (
+                auditLogs.map((log) => (
+                  <div key={log.id} className="px-5 py-3.5 flex flex-wrap justify-between gap-2 text-xs">
+                    <div>
+                      <span className="font-mono font-semibold text-[#142018]">{log.action}</span>
+                      <span className="text-[#526056]"> · {log.summary}</span>
+                    </div>
+                    <span className="text-[#6B776F]">{log.actorEmail} · {formatDate(log.createdAt)}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
