@@ -121,6 +121,46 @@
   transform: translateY(0);
 }
 
+@keyframes fm-kb-zoom-in {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.1) translate3d(-1%, -1%, 0); }
+}
+
+@keyframes fm-kb-zoom-out {
+  from { transform: scale(1.1) translate3d(1%, 0, 0); }
+  to { transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@keyframes fm-kb-pan-left {
+  from { transform: scale(1.08) translate3d(2.5%, 0, 0); }
+  to { transform: scale(1.08) translate3d(-2.5%, -1%, 0); }
+}
+
+@keyframes fm-kb-pan-right {
+  from { transform: scale(1.08) translate3d(-2.5%, 0, 0); }
+  to { transform: scale(1.08) translate3d(2.5%, -1%, 0); }
+}
+
+.fm-kb-zoom-in {
+  animation: fm-kb-zoom-in 5.2s linear forwards;
+}
+
+.fm-kb-zoom-out {
+  animation: fm-kb-zoom-out 5.2s linear forwards;
+}
+
+.fm-kb-pan-left {
+  animation: fm-kb-pan-left 5.2s linear forwards;
+}
+
+.fm-kb-pan-right {
+  animation: fm-kb-pan-right 5.2s linear forwards;
+}
+
+.fm-kb-paused {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

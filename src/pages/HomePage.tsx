@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, MessageCircle, Phone, Search, Star } from 'lucide-react';
+import { ArrowRight, MessageCircle, Phone, Play, Search, Star } from 'lucide-react';
 import {
   IMAGES,
   ORDER_PHONE_PRIMARY,
@@ -25,6 +25,7 @@ interface HomePageProps {
   onUpdateQty: (productId: string, qty: number) => void;
   onToggleSave: (productId: string) => void;
   onAddBundle: (bundleProductIds: string[], title: string) => void;
+  onOpenWelcomeVideo?: () => void;
 }
 
 export function HomePage({
@@ -39,6 +40,7 @@ export function HomePage({
   onUpdateQty,
   onToggleSave,
   onAddBundle,
+  onOpenWelcomeVideo,
 }: HomePageProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -127,6 +129,16 @@ export function HomePage({
                 >
                   Open a vendor store
                 </button>
+                {onOpenWelcomeVideo && (
+                  <button
+                    type="button"
+                    onClick={onOpenWelcomeVideo}
+                    className="inline-flex items-center gap-1.5 font-medium text-[#166534] hover:text-[#14532D] transition-colors"
+                  >
+                    <Play className="w-3 h-3 fill-current" />
+                    Watch welcome video
+                  </button>
+                )}
               </div>
             </div>
 

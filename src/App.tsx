@@ -50,6 +50,7 @@ import { Navbar } from './components/Navbar.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { Footer } from './components/Footer.tsx';
 import { SupportChatWidget } from './components/SupportChatWidget.tsx';
+import { WelcomeVideoModal } from './components/WelcomeVideoModal.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { ShopPage } from './pages/ShopPage.tsx';
 import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
@@ -61,6 +62,7 @@ import { SellerDashboard } from './pages/SellerDashboard.tsx';
 import { AdminDashboard } from './pages/AdminDashboard.tsx';
 
 const CART_STORAGE_KEY = 'foodmarket_cart_v1';
+const WELCOME_VIDEO_STORAGE_KEY = 'foodmarket_welcome_video_seen_v1';
 const WISHLIST_STORAGE_KEY = 'foodmarket_wishlist_v1';
 
 export default function App() {
@@ -97,7 +99,29 @@ export default function App() {
   });
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [welcomeVideoOpen, setWelcomeVideoOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(WELCOME_VIDEO_STORAGE_KEY)) return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setWelcomeVideoOpen(true);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const handleCloseWelcomeVideo = () => {
+    setWelcomeVideoOpen(false);
+    try {
+      localStorage.setItem(WELCOME_VIDEO_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage quota errors.
+    }
+  };
 
   const cartQtyMap = useMemo(() => {
     const map: Record<string, number> = {};
@@ -340,6 +364,7 @@ export default function App() {
             onUpdateQty={handleUpdateCartQty}
             onToggleSave={handleToggleSave}
             onAddBundle={handleAddBundle}
+            onOpenWelcomeVideo={() => setWelcomeVideoOpen(true)}
           />
         );
       case 'shop':
@@ -578,7 +603,7 @@ export default function App() {
           />
         );
       case 'info':
-        return <InfoPage slug={route.slug} settings={settings} />;
+        return <InfoPage slug={route.slug} settings={settings} onNavigate={navigate} />;
     }
   };
 
@@ -668,6 +693,14 @@ export default function App() {
           settings={settings}
           products={products}
           promoCodes={promoCodes}
+        />
+
+        <WelcomeVideoModal
+          open={welcomeVideoOpen}
+          brandName={settings.brandName}
+          logoUrl={settings.logoUrl}
+          onClose={handleCloseWelcomeVideo}
+          onNavigate={navigate}
         />
 
         {toast && (

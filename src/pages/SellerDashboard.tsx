@@ -138,9 +138,19 @@ export function SellerDashboard({
   }, [seller?.ownerId]);
 
   useEffect(() => {
-    if (!chatOrder) return;
-    void listOrderMessages(chatOrder.id).then(setMessages);
-  }, [chatOrder]);
+    if (!chatOrder || !seller) return;
+    let active = true;
+    void listOrderMessages(chatOrder.id, { sellerId: seller.ownerId })
+      .then((msgs) => {
+        if (active) setMessages(msgs);
+      })
+      .catch(() => {
+        if (active) setMessages([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chatOrder, seller?.ownerId]);
 
   if (!seller) {
     return (
@@ -802,7 +812,7 @@ export function SellerDashboard({
                   body: msgText,
                 });
                 setMsgText('');
-                setMessages(await listOrderMessages(chatOrder.id));
+                setMessages(await listOrderMessages(chatOrder.id, { sellerId: seller.ownerId }));
               }}
               className="p-4 border-t border-[#E4E7E2] flex gap-2"
             >

@@ -771,12 +771,26 @@ export async function submitProductReview(input: {
   }
 }
 
-export async function listOrderMessages(subOrderId: string): Promise<OrderMessage[]> {
+export async function listOrderMessages(
+  subOrderId: string,
+  scope?: { customerId?: string; sellerId?: string },
+): Promise<OrderMessage[]> {
   try {
+    const constraints = [where('subOrderId', '==', subOrderId)];
+    if (scope?.customerId) {
+      constraints.push(where('customerId', '==', scope.customerId));
+    } else if (scope?.sellerId) {
+      constraints.push(where('sellerId', '==', scope.sellerId));
+    }
     const snap = await getDocs(
-      query(collection(db, 'messages'), where('subOrderId', '==', subOrderId), limit(50)),
+      query(collection(db, 'messages'), ...constraints, limit(50)),
     );
-    return snap.docs.map((d) => normalizeDoc<OrderMessage>(d.id, d.data()));
+    const msgs = snap.docs.map((d) => normalizeDoc<OrderMessage>(d.id, d.data()));
+    return msgs.sort((a, b) => {
+      const aSec = (a.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+      const bSec = (b.createdAt as { seconds?: number } | undefined)?.seconds ?? 0;
+      return aSec - bSec;
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'messages');
   }

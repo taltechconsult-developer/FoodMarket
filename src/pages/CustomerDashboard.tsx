@@ -108,8 +108,18 @@ export function CustomerDashboard({
 
   useEffect(() => {
     if (!chatTarget) return;
-    void listOrderMessages(chatTarget.id).then(setMessages);
-  }, [chatTarget]);
+    let active = true;
+    void listOrderMessages(chatTarget.id, { customerId: userProfile.uid })
+      .then((msgs) => {
+        if (active) setMessages(msgs);
+      })
+      .catch(() => {
+        if (active) setMessages([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chatTarget, userProfile.uid]);
 
   const totalSpent = orders
     .filter((o) => o.paymentStatus === 'paid')
@@ -168,7 +178,7 @@ export function CustomerDashboard({
       body: msgBody,
     });
     setMsgBody('');
-    setMessages(await listOrderMessages(chatTarget.id));
+    setMessages(await listOrderMessages(chatTarget.id, { customerId: userProfile.uid }));
   };
 
   return (
