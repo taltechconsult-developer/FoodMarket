@@ -8,10 +8,11 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { Database, Download, Trash2, X } from 'lucide-react';
+import { Database, Download, Pencil, Search, Trash2, X } from 'lucide-react';
 import { IMAGES, formatDate, formatNaira } from '../lib/constants.ts';
 import {
   adminConfirmPaymentAndRecordCommission,
+  adminSaveProduct,
   adminUpdatePayoutStatus,
   adminUpdateProduct,
   adminUpdateRefundStatus,
@@ -19,6 +20,7 @@ import {
   deleteProductDoc,
   deletePromoCode,
   downloadTransactionsCsv,
+  listMarketPrices,
   listOrderMessages,
   listPromoCodes,
   loadAdminWorkspaceData,
@@ -29,9 +31,12 @@ import {
   seedDemoMarketplaceData,
   sendOrderMessage,
 } from '../lib/marketplaceService.ts';
+import { MarketPricesEditor } from '../components/MarketPricesEditor.tsx';
+import { AdminProductEditModal } from '../components/AdminProductEditModal.tsx';
 import type {
   AuditLog,
   Category,
+  MarketPriceItem,
   Order,
   OrderMessage,
   PayoutRequest,
@@ -46,7 +51,7 @@ import type {
   TransactionRecord,
   UserProfile,
 } from '../types/marketplace.ts';
-import { KpiMetric, StatusLabel } from '../components/UiPrimitives.tsx';
+import { KpiMetric, SafeImage, StatusLabel } from '../components/UiPrimitives.tsx';
 
 export function AdminDashboard({
   adminUser,
@@ -59,7 +64,7 @@ export function AdminDashboard({
   onSettingsUpdated: (next: PlatformSettings) => void;
   onCatalogUpdated: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
+  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'market-prices' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -75,6 +80,7 @@ export function AdminDashboard({
   const [reviews, setReviews] = useState<Review[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [promos, setPromos] = useState<PromoCode[]>([]);
+  const [marketPrices, setMarketPrices] = useState<MarketPriceItem[]>([]);
   const [paystackInfo, setPaystackInfo] = useState<{ paystackConfigured: boolean; paystackMode: string } | null>(null);
 
   // Category form
@@ -94,15 +100,35 @@ export function AdminDashboard({
   const [chatMessages, setChatMessages] = useState<OrderMessage[]>([]);
   const [chatBody, setChatBody] = useState('');
 
+  // Admin product editor & filters
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [productSearch, setProductSearch] = useState('');
+  const [productCategoryFilter, setProductCategoryFilter] = useState('all');
+
   // Platform settings form
   const [formSettings, setFormSettings] = useState<PlatformSettings>(settings);
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      if (productCategoryFilter !== 'all' && p.categoryId !== productCategoryFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.sellerName.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q) ||
+        p.unit.toLowerCase().includes(q)
+      );
+    });
+  }, [products, productSearch, productCategoryFilter]);
 
   const loadWorkspace = async () => {
     setLoading(true);
     try {
-      const [data, promoList] = await Promise.all([
+      const [data, promoList, priceList] = await Promise.all([
         loadAdminWorkspaceData(),
         listPromoCodes(),
+        listMarketPrices(),
       ]);
       setUsers(data.users);
       setSellers(data.sellers);
@@ -117,6 +143,7 @@ export function AdminDashboard({
       setReviews(data.reviews);
       setAuditLogs(data.auditLogs);
       setPromos(promoList);
+      setMarketPrices(priceList);
       const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
       if (h) setPaystackInfo(h);
     } finally {
@@ -200,6 +227,7 @@ export function AdminDashboard({
             ['sellers', `Sellers (${sellers.length})`],
             ['products', `Products (${products.length})`],
             ['categories', `Categories (${categories.length})`],
+            ['market-prices', 'Market prices'],
             ['promos', `Promos (${promos.length})`],
             ['orders', `Orders (${orders.length})`],
             ['financials', 'Ledger'],
@@ -328,66 +356,144 @@ export function AdminDashboard({
           )}
 
           {tab === 'products' && (
-            <div className="mt-8 bg-white border border-[#E4E7E2] rounded-xl overflow-hidden overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[#F8F9F7] text-xs text-[#526056] text-left">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">Product</th>
-                    <th className="px-5 py-3 font-medium">Seller</th>
-                    <th className="px-5 py-3 font-medium">Price</th>
-                    <th className="px-5 py-3 font-medium">Status</th>
-                    <th className="px-5 py-3 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#ECEFE9]">
-                  {products.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-5 py-3.5 font-medium text-[#142018]">{p.name} ({p.unit})</td>
-                      <td className="px-5 py-3.5 text-xs text-[#526056]">{p.sellerName}</td>
-                      <td className="px-5 py-3.5 font-mono tabular-nums">{formatNaira(p.price)}</td>
-                      <td className="px-5 py-3.5"><StatusLabel status={p.status} /></td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await adminUpdateProduct(p.id, { status: 'approved' });
-                            setFeedback(`Approved ${p.name}.`);
-                            await loadWorkspace();
-                            await onCatalogUpdated();
-                          }}
-                          className="text-xs font-medium text-[#166534] hover:underline"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await adminUpdateProduct(p.id, { featured: !p.featured });
-                            setFeedback(`${p.featured ? 'Removed from' : 'Added to'} featured.`);
-                            await loadWorkspace();
-                            await onCatalogUpdated();
-                          }}
-                          className="text-xs font-medium text-[#EA580C] hover:underline"
-                        >
-                          {p.featured ? 'Unfeature' : 'Feature'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await deleteProductDoc(p.id);
-                            setFeedback(`Removed ${p.name}.`);
-                            await loadWorkspace();
-                            await onCatalogUpdated();
-                          }}
-                          className="text-xs text-[#B91C1C]"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 inline" />
-                        </button>
-                      </td>
+            <div className="mt-8 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white border border-[#E4E7E2] rounded-xl p-4">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-[#6B776F] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Search products by name, seller, or unit..."
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
+                  <select
+                    value={productCategoryFilter}
+                    onChange={(e) => setProductCategoryFilter(e.target.value)}
+                    className="px-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                  >
+                    <option value="all">All categories ({products.length})</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-[#6B776F] whitespace-nowrap tabular-nums">
+                    Showing {filteredProducts.length}
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-white border border-[#E4E7E2] rounded-xl overflow-hidden overflow-x-auto">
+                <table className="w-full text-sm min-w-[780px]">
+                  <thead className="bg-[#F8F9F7] text-xs text-[#526056] text-left">
+                    <tr>
+                      <th className="px-5 py-3 font-medium">Product</th>
+                      <th className="px-4 py-3 font-medium">Category</th>
+                      <th className="px-4 py-3 font-medium">Price</th>
+                      <th className="px-4 py-3 font-medium">Stock</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
+                      <th className="px-5 py-3 font-medium text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECEFE9]">
+                    {filteredProducts.map((p) => (
+                      <tr key={p.id} className="hover:bg-[#F8F9F7]/60">
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#F2F4F0] shrink-0">
+                              <SafeImage src={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-medium text-[#142018] truncate max-w-[260px]">
+                                {p.name}
+                              </p>
+                              <p className="text-[11px] text-[#6B776F]">
+                                {p.unit} · {p.sellerName}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#526056] whitespace-nowrap">
+                          {p.categoryName}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs tabular-nums whitespace-nowrap">
+                          <p className="font-semibold text-[#142018]">{formatNaira(p.price)}</p>
+                          {p.compareAtPrice && p.compareAtPrice > p.price && (
+                            <p className="text-[11px] text-[#6B776F] line-through">
+                              {formatNaira(p.compareAtPrice)}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[#142018] tabular-nums whitespace-nowrap">
+                          {p.stock}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <StatusLabel status={p.status} />
+                        </td>
+                        <td className="px-5 py-3 text-right whitespace-nowrap space-x-3">
+                          <button
+                            type="button"
+                            onClick={() => setEditingProduct(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#166534] rounded-md hover:bg-[#14532D] transition-colors"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            Edit
+                          </button>
+                          {p.status !== 'approved' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await adminUpdateProduct(p.id, { status: 'approved' }, p);
+                                setFeedback(`Approved ${p.name}.`);
+                                await loadWorkspace();
+                                await onCatalogUpdated();
+                              }}
+                              className="text-xs font-medium text-[#166534] hover:underline"
+                            >
+                              Approve
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminUpdateProduct(p.id, { featured: !p.featured }, p);
+                              setFeedback(`${p.featured ? 'Removed from' : 'Added to'} featured.`);
+                              await loadWorkspace();
+                              await onCatalogUpdated();
+                            }}
+                            className="text-xs font-medium text-[#EA580C] hover:underline"
+                          >
+                            {p.featured ? 'Unfeature' : 'Feature'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteProductDoc(p.id);
+                              setFeedback(`Removed ${p.name}.`);
+                              await loadWorkspace();
+                              await onCatalogUpdated();
+                            }}
+                            aria-label={`Delete ${p.name}`}
+                            className="text-xs text-[#B91C1C] hover:opacity-80"
+                          >
+                            <Trash2 className="w-3.5 h-3.5 inline" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredProducts.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-10 text-center text-xs text-[#526056]">
+                          No products match your search or category filter.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -757,6 +863,18 @@ export function AdminDashboard({
             </form>
           )}
 
+          {tab === 'market-prices' && (
+            <MarketPricesEditor
+              marketPrices={marketPrices}
+              onFeedback={setFeedback}
+              onPricesUpdated={async () => {
+                const updated = await listMarketPrices();
+                setMarketPrices(updated);
+                await onCatalogUpdated();
+              }}
+            />
+          )}
+
           {tab === 'audit' && (
             <div className="mt-8 bg-white border border-[#E4E7E2] rounded-xl divide-y divide-[#ECEFE9]">
               {auditLogs.length === 0 ? (
@@ -826,6 +944,19 @@ export function AdminDashboard({
             </form>
           </div>
         </div>
+      )}
+      {editingProduct && (
+        <AdminProductEditModal
+          product={editingProduct}
+          categories={categories}
+          onClose={() => setEditingProduct(null)}
+          onSave={async (updated) => {
+            await adminSaveProduct(updated);
+            setFeedback(`Saved changes to ${updated.name} (${formatNaira(updated.price)}).`);
+            await loadWorkspace();
+            await onCatalogUpdated();
+          }}
+        />
       )}
     </div>
   );

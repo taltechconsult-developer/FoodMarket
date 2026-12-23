@@ -7,6 +7,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   query,
   where,
   limit,
@@ -28,6 +29,7 @@ import type {
   AppNotification,
   AuditLog,
   Category,
+  MarketPriceItem,
   Order,
   OrderItemSnapshot,
   OrderMessage,
@@ -230,17 +232,42 @@ export async function removeCategory(id: string): Promise<void> {
   }
 }
 
+const LEGACY_IMAGE_PATHS = new Set([
+  '/src/assets/images/prod_cassava_flour_1798053709083.jpg',
+  '/src/assets/images/prod_dried_fish_1798051125538.jpg',
+  '/src/assets/images/prod_egusi_seeds_1798051125980.jpg',
+  '/src/assets/images/prod_foreign_rice_1798051126171.jpg',
+  '/src/assets/images/prod_groundnut_oil_1798051126863.jpg',
+  '/src/assets/images/prod_honey_beans_1798051123533.jpg',
+  '/src/assets/images/prod_local_rice_1798053706647.jpg',
+  '/src/assets/images/prod_semovita_flour_1798053707985.jpg',
+  '/src/assets/images/prod_white_beans_1798053706514.jpg',
+  '/src/assets/images/prod_yam_flour_1798051126012.jpg',
+  '/src/assets/images/product_garri_beans_1797929627921.jpg',
+  '/src/assets/images/product_ofada_rice_1797929626584.jpg',
+  '/src/assets/images/product_palm_oil_1797929628028.jpg',
+  '/src/assets/images/product_seafood_spices_1797929626108.jpg',
+  '/src/assets/images/product_yam_produce_1797929626113.jpg',
+]);
+
+function resolveProductImage(p: Product): Product {
+  const syncedImage = DEMO_PRODUCT_IMAGE_BY_ID[p.id];
+  if (syncedImage && (!p.imageUrl || LEGACY_IMAGE_PATHS.has(p.imageUrl))) {
+    return { ...p, imageUrl: syncedImage };
+  }
+  return p;
+}
+
 export async function listApprovedProducts(): Promise<Product[]> {
   try {
     const snap = await getDocs(
       query(collection(db, 'products'), where('status', '==', 'approved'), limit(100)),
     );
-    const dbProducts = snap.docs.map((d) => {
-      const p = normalizeDoc<Product>(d.id, d.data());
-      const syncedImage = DEMO_PRODUCT_IMAGE_BY_ID[p.id];
-      return syncedImage ? { ...p, imageUrl: syncedImage } : p;
-    });
-    return dbProducts.length > 0 ? dbProducts : DEMO_PRODUCTS;
+    const dbProducts = snap.docs.map((d) => resolveProductImage(normalizeDoc<Product>(d.id, d.data())));
+    if (dbProducts.length === 0) return DEMO_PRODUCTS;
+    const existingIds = new Set(dbProducts.map((p) => p.id));
+    const missingStarter = DEMO_PRODUCTS.filter((p) => !existingIds.has(p.id));
+    return [...dbProducts, ...missingStarter];
   } catch (error) {
     console.warn('Fallback to demo catalog:', error);
     return DEMO_PRODUCTS;
@@ -847,17 +874,19 @@ export async function loadAdminWorkspaceData() {
       getDocs(query(collection(db, 'audit_logs'), limit(80))),
     ]);
 
+    const dbProducts = productsSnap.docs.map((d) =>
+      resolveProductImage(normalizeDoc<Product>(d.id, d.data())),
+    );
+    const existingProductIds = new Set(dbProducts.map((p) => p.id));
+    const missingStarterProducts = DEMO_PRODUCTS.filter((p) => !existingProductIds.has(p.id));
+
     return {
       users: usersSnap.docs.map((d) => normalizeDoc<UserProfile>(d.id, d.data())),
       sellers: sellersSnap.docs.map((d) => normalizeDoc<SellerProfile>(d.id, d.data())),
       sellerPrivateMap: Object.fromEntries(
         sellerPrivSnap.docs.map((d) => [d.id, d.data() as SellerPrivate]),
       ),
-      products: productsSnap.docs.map((d) => {
-        const p = normalizeDoc<Product>(d.id, d.data());
-        const syncedImage = DEMO_PRODUCT_IMAGE_BY_ID[p.id];
-        return syncedImage ? { ...p, imageUrl: syncedImage } : p;
-      }),
+      products: [...dbProducts, ...missingStarterProducts],
       categories: categoriesSnap.docs.map((d) => normalizeDoc<Category>(d.id, d.data())),
       orders: ordersSnap.docs.map((d) => normalizeDoc<Order>(d.id, d.data())),
       subOrders: subOrdersSnap.docs.map((d) => normalizeDoc<SubOrder>(d.id, d.data())),
@@ -887,15 +916,89 @@ export async function adminUpdateSellerStatus(sellerId: string, status: SellerSt
 export async function adminUpdateProduct(
   productId: string,
   updates: Partial<{ status: ProductStatus; featured: boolean; isSpecialOffer: boolean }>,
+  fallbackProduct?: Product,
 ): Promise<void> {
+  const ref = doc(db, 'products', productId);
   try {
-    await updateDoc(doc(db, 'products', productId), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        ...updates,
+        updatedAt: serverTimestamp(),
+      });
+    } else if (fallbackProduct) {
+      const merged: Product = { ...fallbackProduct, ...updates };
+      await adminSaveProduct(merged);
+      return;
+    } else {
+      throw new Error('Product document does not exist in Firestore.');
+    }
     await writeAuditLog('PRODUCT_MODERATE', 'product', productId, `Moderated product: ${JSON.stringify(updates)}`);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `products/${productId}`);
+  }
+}
+
+export async function adminSaveProduct(product: Product): Promise<void> {
+  const ref = doc(db, 'products', product.id);
+  const cleanPayload: Record<string, unknown> = {
+    sellerId: product.sellerId.trim().slice(0, 128),
+    sellerName: product.sellerName.trim().slice(0, 120),
+    categoryId: product.categoryId.trim().slice(0, 128),
+    categoryName: product.categoryName.trim().slice(0, 80),
+    name: product.name.trim().slice(0, 160),
+    description: product.description.trim().slice(0, 2000),
+    price: Math.max(1, Math.min(100000000, Math.round(Number(product.price) || 1))),
+    unit: product.unit.trim().slice(0, 40),
+    minOrderQty: Math.max(1, Math.min(1000, Math.round(Number(product.minOrderQty) || 1))),
+    stock: Math.max(0, Math.min(1000000, Math.round(Number(product.stock) || 0))),
+    imageUrl: product.imageUrl.trim().slice(0, 500),
+    location: product.location.trim().slice(0, 80),
+    status: product.status,
+    featured: Boolean(product.featured),
+    isBestSeller: Boolean(product.isBestSeller),
+    isNewArrival: Boolean(product.isNewArrival),
+    isSpecialOffer: Boolean(product.isSpecialOffer),
+    rating: Math.max(0, Math.min(5, Number(product.rating) || 0)),
+    reviewCount: Math.max(0, Math.min(1000000, Math.round(Number(product.reviewCount) || 0))),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (product.compareAtPrice !== undefined && Number(product.compareAtPrice) > 0) {
+    cleanPayload.compareAtPrice = Math.min(100000000, Math.round(Number(product.compareAtPrice)));
+  }
+  if (product.bulkMinQty !== undefined && Number(product.bulkMinQty) >= 1) {
+    cleanPayload.bulkMinQty = Math.min(1000, Math.round(Number(product.bulkMinQty)));
+  }
+  if (product.bulkPrice !== undefined && Number(product.bulkPrice) > 0) {
+    cleanPayload.bulkPrice = Math.min(100000000, Math.round(Number(product.bulkPrice)));
+  }
+  if (product.isDemo !== undefined) {
+    cleanPayload.isDemo = Boolean(product.isDemo);
+  }
+
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const updatePayload: Record<string, unknown> = { ...cleanPayload };
+      if (cleanPayload.compareAtPrice === undefined) updatePayload.compareAtPrice = deleteField();
+      if (cleanPayload.bulkMinQty === undefined) updatePayload.bulkMinQty = deleteField();
+      if (cleanPayload.bulkPrice === undefined) updatePayload.bulkPrice = deleteField();
+      await updateDoc(ref, updatePayload);
+    } else {
+      await setDoc(ref, {
+        ...cleanPayload,
+        createdAt: serverTimestamp(),
+      });
+    }
+    await writeAuditLog(
+      'PRODUCT_EDIT',
+      'product',
+      product.id,
+      `Edited ${cleanPayload.name} (${cleanPayload.unit}) — ₦${Number(cleanPayload.price).toLocaleString('en-NG')}`,
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `products/${product.id}`);
   }
 }
 
@@ -1168,6 +1271,60 @@ export async function deletePromoCode(code: string): Promise<void> {
     await writeAuditLog('DELETE_PROMO', 'promo', code, `Deleted promo voucher ${code}`);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `promoCodes/${code}`);
+  }
+}
+
+// ---- Live Market Prices ----
+export async function listMarketPrices(): Promise<MarketPriceItem[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'marketPrices'), limit(100)));
+    return snap.docs.map((d) => normalizeDoc<MarketPriceItem>(d.id, d.data()));
+  } catch (error) {
+    console.warn('Using default market prices:', error);
+    return [];
+  }
+}
+
+export async function saveMarketPrice(
+  item: Omit<MarketPriceItem, 'updatedAt'>,
+): Promise<void> {
+  const path = `marketPrices/${item.id}`;
+  const cleanPrice = Math.max(50, Math.min(50000000, Math.round(Number(item.price) || 0)));
+  const payload: Record<string, unknown> = {
+    itemType: item.itemType,
+    name: item.name.trim().slice(0, 120),
+    measure: item.measure.trim().slice(0, 60),
+    category: item.category.trim().slice(0, 40),
+    price: cleanPrice,
+    updatedAt: serverTimestamp(),
+  };
+  if (item.previousPrice && item.previousPrice >= 50 && item.previousPrice !== cleanPrice) {
+    payload.previousPrice = Math.round(item.previousPrice);
+  }
+  try {
+    await setDoc(doc(db, 'marketPrices', item.id), payload);
+    const diffLabel =
+      typeof payload.previousPrice === 'number'
+        ? ` (was ₦${payload.previousPrice.toLocaleString('en-NG')})`
+        : '';
+    await writeAuditLog(
+      'UPDATE_MARKET_PRICE',
+      'marketPrice',
+      item.id,
+      `Updated ${item.name} (${item.measure}) to ₦${cleanPrice.toLocaleString('en-NG')}${diffLabel}`,
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function resetMarketPrice(itemId: string, label: string): Promise<void> {
+  const path = `marketPrices/${itemId}`;
+  try {
+    await deleteDoc(doc(db, 'marketPrices', itemId));
+    await writeAuditLog('RESET_MARKET_PRICE', 'marketPrice', itemId, `Reset ${label} to default market price`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

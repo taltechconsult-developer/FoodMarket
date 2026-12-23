@@ -321,6 +321,19 @@ export interface DeliveryZoneOption {
   cities: string[];
 }
 
+export type MarketPriceItemType = 'staple' | 'bundle';
+
+export interface MarketPriceItem {
+  id: string;
+  itemType: MarketPriceItemType;
+  name: string;
+  measure: string;
+  category: string;
+  price: number;
+  previousPrice?: number;
+  updatedAt?: unknown;
+}
+
 export type AppRoute =
   | { page: 'home' }
   | { page: 'shop'; category?: string; search?: string; filter?: string }
@@ -333,5 +346,5 @@ export type AppRoute =
   | { page: 'seller-register' }
   | { page: 'customer-dashboard'; tab?: 'overview' | 'orders' | 'saved' | 'addresses' | 'notifications' | 'profile' }
   | { page: 'seller-dashboard'; tab?: 'overview' | 'products' | 'orders' | 'financials' | 'payouts' | 'notifications' | 'settings' }
-  | { page: 'admin-dashboard'; tab?: 'overview' | 'sellers' | 'products' | 'categories' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'reviews' | 'settings' | 'audit' }
+  | { page: 'admin-dashboard'; tab?: 'overview' | 'sellers' | 'products' | 'categories' | 'market-prices' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'reviews' | 'settings' | 'audit' }
   | { page: 'info'; slug: 'about' | 'contact' | 'faq' | 'terms' | 'privacy' | 'refund-policy' };

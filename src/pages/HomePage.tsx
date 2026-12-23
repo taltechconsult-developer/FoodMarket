@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, MessageCircle, Phone, Play, Search, Star } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowRight, MessageCircle, Phone, Play, Search, Star, TrendingDown, TrendingUp } from 'lucide-react';
 import {
   IMAGES,
   ORDER_PHONE_PRIMARY,
@@ -7,17 +7,20 @@ import {
   PANTRY_BUNDLES,
   TESTIMONIALS,
   buildBundleWhatsAppUrl,
+  formatDate,
   formatNaira,
 } from '../lib/constants.ts';
-import type { AppRoute, Category, PlatformSettings, Product, SellerProfile } from '../types/marketplace.ts';
+import type { AppRoute, Category, MarketPriceItem, PlatformSettings, Product, SellerProfile } from '../types/marketplace.ts';
 import { ProductCard, SafeImage } from '../components/UiPrimitives.tsx';
 import { ScrollReveal } from '../components/ScrollReveal.tsx';
+import { CustomBundleBuilder } from '../components/CustomBundleBuilder.tsx';
 
 interface HomePageProps {
   settings: PlatformSettings;
   categories: Category[];
   products: Product[];
   sellers: SellerProfile[];
+  marketPrices?: MarketPriceItem[];
   wishlistIds: string[];
   cartQtyMap: Record<string, number>;
   onNavigate: (route: AppRoute) => void;
@@ -33,6 +36,7 @@ export function HomePage({
   categories,
   products,
   sellers,
+  marketPrices = [],
   wishlistIds,
   cartQtyMap,
   onNavigate,
@@ -43,6 +47,49 @@ export function HomePage({
   onOpenWelcomeVideo,
 }: HomePageProps) {
   const [searchTerm, setSearchTerm] = useState('');
+
+  const bundleOverrideMap = useMemo(
+    () => new Map(marketPrices.filter((m) => m.itemType === 'bundle').map((m) => [m.id, m])),
+    [marketPrices],
+  );
+
+  const liveBundles = useMemo(
+    () =>
+      PANTRY_BUNDLES.map((bundle) => {
+        const override = bundleOverrideMap.get(bundle.id);
+        return {
+          ...bundle,
+          price: override?.price ?? bundle.price,
+          previousPrice: override?.previousPrice,
+        };
+      }),
+    [bundleOverrideMap],
+  );
+
+  const latestMarketDate = useMemo(() => {
+    let bestMs = 0;
+    let bestVal: unknown = null;
+    for (const item of marketPrices) {
+      if (!item.updatedAt) continue;
+      let ms = 0;
+      if (
+        typeof item.updatedAt === 'object' &&
+        item.updatedAt !== null &&
+        'toDate' in item.updatedAt &&
+        typeof (item.updatedAt as { toDate: () => Date }).toDate === 'function'
+      ) {
+        ms = (item.updatedAt as { toDate: () => Date }).toDate().getTime();
+      } else {
+        const parsed = Date.parse(String(item.updatedAt));
+        if (!Number.isNaN(parsed)) ms = parsed;
+      }
+      if (ms > bestMs) {
+        bestMs = ms;
+        bestVal = item.updatedAt;
+      }
+    }
+    return bestVal ? formatDate(bestVal) : null;
+  }, [marketPrices]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,14 +300,21 @@ export function HomePage({
                 Measured in Derica and Paint only. Pick a pack and tap Order to confirm on WhatsApp.
               </p>
             </div>
-            <p className="text-xs font-medium text-[#166534] whitespace-nowrap">
-              Delivery available in Lagos
-            </p>
+            <div className="text-left sm:text-right shrink-0">
+              <p className="text-xs font-medium text-[#166534] whitespace-nowrap">
+                Delivery available in Lagos
+              </p>
+              {latestMarketDate && (
+                <p className="text-[11px] text-[#6B776F] mt-0.5">
+                  Market prices updated {latestMarketDate} · Confirmed for 24 hrs
+                </p>
+              )}
+            </div>
           </div>
         </ScrollReveal>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {PANTRY_BUNDLES.map((bundle, idx) => (
+          {liveBundles.map((bundle, idx) => (
             <ScrollReveal key={bundle.id} delay={(idx % 4) * 55} className="h-full">
               <article
                 className="h-full bg-white border border-[#E4E7E2] rounded-xl overflow-hidden flex flex-col transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[var(--shadow-card)] hover:border-[#166534]/50"
@@ -293,9 +347,30 @@ export function HomePage({
                 </div>
 
                 <div className="mt-auto pt-4 border-t border-[#ECEFE9] flex items-center justify-between gap-3">
-                  <span className="font-mono text-base font-semibold text-[#142018] tabular-nums">
-                    {formatNaira(bundle.price)}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="font-mono text-base font-semibold text-[#142018] tabular-nums block">
+                      {formatNaira(bundle.price)}
+                    </span>
+                    {bundle.previousPrice && bundle.previousPrice !== bundle.price && (
+                      <span
+                        className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
+                          bundle.price < bundle.previousPrice ? 'text-[#166534]' : 'text-[#B45309]'
+                        }`}
+                      >
+                        {bundle.price < bundle.previousPrice ? (
+                          <>
+                            <TrendingDown className="w-3 h-3" />
+                            Was {formatNaira(bundle.previousPrice)}
+                          </>
+                        ) : (
+                          <>
+                            <TrendingUp className="w-3 h-3" />
+                            Was {formatNaira(bundle.previousPrice)}
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
                   <a
                     href={buildBundleWhatsAppUrl(bundle)}
                     target="_blank"
@@ -329,6 +404,8 @@ export function HomePage({
             </div>
           </div>
         </ScrollReveal>
+
+        <CustomBundleBuilder marketPrices={marketPrices} />
       </section>
 
       {/* Categories & Weekly Offers Band */}

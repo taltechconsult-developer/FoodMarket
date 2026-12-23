@@ -338,6 +338,21 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "title", "body", "read", "createdAt"]
+    },
+    "MarketPrice": {
+      "title": "MarketPrice",
+      "description": "Live administrator-managed market price for Derica/Paint staples and preset food bundles.",
+      "type": "object",
+      "properties": {
+        "itemType": { "type": "string", "enum": ["staple", "bundle"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "measure": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 40 },
+        "price": { "type": "number" },
+        "previousPrice": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemType", "name", "measure", "category", "price", "updatedAt"]
     }
   },
   "firestore": {
@@ -357,6 +372,7 @@
     "/settings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "Global platform configuration" },
     "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Admin and financial audit logs" },
     "/promoCodes/{promoId}": { "schema": { "$ref": "#/entities/PromoCode" }, "description": "Discount voucher codes" },
-    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User in-app notifications" }
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User in-app notifications" },
+    "/marketPrices/{itemId}": { "schema": { "$ref": "#/entities/MarketPrice" }, "description": "Live staple and bundle market prices" }
   }
 }

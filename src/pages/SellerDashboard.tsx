@@ -57,6 +57,14 @@ const PRESET_IMAGES = [
   { label: 'Semovita', url: IMAGES.semovitaFlour },
   { label: 'Cassava Flour (Lafun)', url: IMAGES.cassavaFlour },
   { label: 'Puna Yam Tuber', url: IMAGES.yamProduce },
+  { label: 'Instant Noodles', url: IMAGES.instantNoodles },
+  { label: 'Spaghetti Pasta', url: IMAGES.spaghettiPasta },
+  { label: 'Evaporated Milk', url: IMAGES.evaporatedMilk },
+  { label: 'Cocoa Beverage', url: IMAGES.cocoaBeverage },
+  { label: 'Corn Flakes Cereal', url: IMAGES.breakfastCereal },
+  { label: 'Canned Goods Pack', url: IMAGES.cannedGoods },
+  { label: 'Seasoning & Spices', url: IMAGES.seasoningSpices },
+  { label: 'Household Care Pack', url: IMAGES.householdConsumables },
 ];
 
 export function SellerDashboard({

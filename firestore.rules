@@ -314,6 +314,16 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidMarketPrice(data) {
+      return data.itemType in ['staple', 'bundle'] &&
+        isStr(data.name, 1, 120) &&
+        isStr(data.measure, 1, 60) &&
+        isStr(data.category, 1, 40) &&
+        isNum(data.price, 50, 50000000) &&
+        isOptNum(data, 'previousPrice', 50, 50000000) &&
+        data.updatedAt is timestamp;
+    }
+
     // ---- Admins ----
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
@@ -662,6 +672,17 @@ service cloud.firestore {
         )
       );
       allow delete: if isValidId(notificationId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    // ---- Live Market Prices (Public read for storefront, Admin write only) ----
+    match /marketPrices/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create, update: if isValidId(itemId) && isAdmin() && isValidMarketPrice(incoming()) &&
+        incoming().keys().hasAll(['itemType', 'name', 'measure', 'category', 'price', 'updatedAt']) &&
+        incoming().keys().hasOnly(['itemType', 'name', 'measure', 'category', 'price', 'previousPrice', 'updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
     }
   }
 }

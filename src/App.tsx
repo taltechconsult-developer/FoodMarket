@@ -29,6 +29,7 @@ import {
   listApprovedSellers,
   listCategories,
   listCustomerOrders,
+  listMarketPrices,
   listPromoCodes,
   listUserAddresses,
   syncUserProfile,
@@ -37,6 +38,7 @@ import type {
   AppRoute,
   CartItem,
   Category,
+  MarketPriceItem,
   PlatformSettings,
   Product,
   PromoCode,
@@ -72,6 +74,7 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
   const [sellers, setSellers] = useState<SellerProfile[]>(DEMO_SELLERS);
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>(DEMO_PROMO_CODES);
+  const [marketPrices, setMarketPrices] = useState<MarketPriceItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
@@ -155,18 +158,20 @@ export default function App() {
   };
 
   const refreshCatalog = async () => {
-    const [s, c, p, sel, pr] = await Promise.all([
+    const [s, c, p, sel, pr, mp] = await Promise.all([
       fetchPlatformSettings(),
       listCategories(),
       listApprovedProducts(),
       listApprovedSellers(),
       listPromoCodes(),
+      listMarketPrices(),
     ]);
     setSettings(s);
     setCategories(c);
     setProducts(p);
     setSellers(sel);
     setPromoCodes(pr);
+    setMarketPrices(mp);
   };
 
   useEffect(() => {
@@ -357,6 +362,7 @@ export default function App() {
             categories={categories}
             products={products}
             sellers={sellers}
+            marketPrices={marketPrices}
             wishlistIds={wishlistIds}
             cartQtyMap={cartQtyMap}
             onNavigate={navigate}

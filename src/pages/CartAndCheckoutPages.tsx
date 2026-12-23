@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Check, CheckCircle2, Copy, Minus, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, Check, CheckCircle2, Copy, MessageCircle, Minus, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   LAGOS_CITIES,
+  NIGERIAN_BANKS,
   NIGERIAN_STATES,
   ORDER_PHONE_PRIMARY,
   ORDER_PHONE_SECONDARY,
+  WHATSAPP_ORDER_NUMBER,
   formatNaira,
   getDeliveryZone,
   getEffectiveUnitPrice,
@@ -352,7 +354,10 @@ export function CheckoutPage({
   const [state, setState] = useState(defaultAddr?.state || 'Lagos');
   const [city, setCity] = useState(defaultAddr?.city || 'Ikeja');
   const [instructions, setInstructions] = useState(defaultAddr?.instructions || '');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('paystack');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
+  const [senderName, setSenderName] = useState('');
+  const [senderBank, setSenderBank] = useState('');
+  const [transferRef, setTransferRef] = useState('');
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
   const [promoMessage, setPromoMessage] = useState('');
@@ -367,6 +372,12 @@ export function CheckoutPage({
     message?: string;
     total: number;
     vendorCount: number;
+    customerName?: string;
+    city?: string;
+    state?: string;
+    senderName?: string;
+    senderBank?: string;
+    enteredTransferRef?: string;
   } | null>(null);
 
   const copyText = (text: string, field: 'order' | 'ref') => {
@@ -451,7 +462,82 @@ export function CheckoutPage({
             </div>
           </dl>
 
-          {confirmation.authorizationUrl ? (
+          {confirmation.mode === 'bank_transfer' ? (
+            <div className="bg-[#ECFDF3] border border-[#BBF7D0] rounded-xl p-5 mb-6 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-white border border-[#BBF7D0] text-[#166534] flex items-center justify-center shrink-0">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[#14532D]">
+                    Complete payment by Direct Bank Transfer
+                  </p>
+                  <p className="text-xs text-[#14532D]/90 leading-relaxed mt-1">
+                    No Paystack card required. Tap the WhatsApp button below to confirm our official bank account details before transferring, or to let our team verify a transfer you have already sent.
+                  </p>
+                </div>
+              </div>
+
+              <ol className="text-xs text-[#142018] space-y-1.5 pl-4 list-decimal">
+                <li>Confirm our verified FoodMarket account details on WhatsApp or by calling our order lines.</li>
+                <li>Transfer the exact amount of <strong className="font-mono tabular-nums">{formatNaira(confirmation.total)}</strong> using reference <strong className="font-mono">{confirmation.reference}</strong>.</li>
+                <li>Send your transfer receipt or sender name so our team marks your order paid and dispatches your vendor sub-orders.</li>
+              </ol>
+
+              {(confirmation.senderName || confirmation.senderBank || confirmation.enteredTransferRef) && (
+                <div className="bg-white/90 border border-[#BBF7D0] rounded-lg p-3 text-xs text-[#142018] space-y-1">
+                  <p className="font-semibold text-[#14532D]">Transfer details attached to order</p>
+                  {confirmation.senderName && <p>Sender name: <strong>{confirmation.senderName}</strong></p>}
+                  {confirmation.senderBank && <p>Bank: <strong>{confirmation.senderBank}</strong></p>}
+                  {confirmation.enteredTransferRef && <p>Transfer ref: <strong className="font-mono">{confirmation.enteredTransferRef}</strong></p>}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  href={`https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(
+                    [
+                      `Hello FoodMarket, I've placed a Direct Bank Transfer order and would like to confirm payment.`,
+                      ``,
+                      `Order number: ${confirmation.orderNumber}`,
+                      `Payment reference: ${confirmation.reference}`,
+                      `Amount: ${formatNaira(confirmation.total)}`,
+                      confirmation.customerName ? `Customer: ${confirmation.customerName}` : '',
+                      confirmation.city && confirmation.state ? `Delivery area: ${confirmation.city}, ${confirmation.state}` : '',
+                      confirmation.senderName ? `Sender name: ${confirmation.senderName}` : '',
+                      confirmation.senderBank ? `Sender bank: ${confirmation.senderBank}` : '',
+                      confirmation.enteredTransferRef ? `Transfer reference: ${confirmation.enteredTransferRef}` : '',
+                      ``,
+                      `Please confirm your official bank account details / verify my transfer.`,
+                    ]
+                      .filter((line) => line !== undefined)
+                      .join('\n')
+                      .replace(/\n{3,}/g, '\n\n'),
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  I’ve sent payment — Confirm on WhatsApp
+                </a>
+                <div className="text-xs text-[#14532D]">
+                  Or call{' '}
+                  <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="font-mono font-semibold hover:underline tabular-nums">
+                    {ORDER_PHONE_PRIMARY}
+                  </a>{' '}
+                  /{' '}
+                  <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono font-semibold hover:underline tabular-nums">
+                    {ORDER_PHONE_SECONDARY}
+                  </a>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[#526056]">
+                This order stays saved as awaiting verification until our team confirms receipt of your transfer.
+              </p>
+            </div>
+          ) : confirmation.authorizationUrl ? (
             <div className="bg-[#ECFDF3] border border-[#BBF7D0] rounded-xl p-5 mb-6">
               <p className="text-sm text-[#14532D] font-medium mb-3">
                 Continue on Paystack to complete your payment securely. Your order will only be marked paid after server verification.
@@ -470,7 +556,7 @@ export function CheckoutPage({
               </p>
               <p className="text-xs text-[#9A3412] leading-relaxed">
                 {confirmation.message ||
-                  'Add PAYSTACK_SECRET_KEY in your server environment secrets to launch live or test Paystack checkout. This order remains safely saved as unpaid until verified.'}
+                  'Online Paystack checkout is not yet enabled on this server. You can complete this order via Direct Bank Transfer on WhatsApp or call our order desk.'}
               </p>
             </div>
           )}
@@ -508,7 +594,7 @@ export function CheckoutPage({
           onClick={() => onNavigate({ page: 'auth' })}
           className="px-6 py-3 text-sm font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D]"
         >
-          Sign in with Google
+          Sign in or create account
         </button>
       </div>
     );
@@ -600,29 +686,60 @@ export function CheckoutPage({
         }[];
       };
 
-      const initRes = await fetch('/api/payments/paystack/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          amountNaira: split.total,
-          orderNumber: 'PENDING',
-          customerName,
-          paymentMethod,
-          callbackUrl: window.location.origin,
-          metadata: { vendorCount: split.vendorSubOrders.length },
-        }),
-      });
-      const initData = (await initRes.json()) as {
-        mode?: string;
-        reference?: string;
-        authorizationUrl?: string;
-        message?: string;
-        error?: string;
-      };
-      if (!initRes.ok || !initData.reference) {
-        throw new Error(initData.error || 'Could not initialize payment reference.');
+      const cleanSenderName = senderName.trim().slice(0, 80);
+      const cleanSenderBank = senderBank.trim().slice(0, 60);
+      const cleanTransferRef = transferRef.trim().replace(/\s+/g, ' ').slice(0, 100);
+
+      let paymentReference = '';
+      let initMode = 'configuration_required';
+      let authorizationUrl: string | undefined;
+      let initMessage: string | undefined;
+
+      if (paymentMethod === 'bank_transfer') {
+        const fallbackRef = `FM-BT-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+        paymentReference = cleanTransferRef.length >= 3 ? cleanTransferRef : fallbackRef;
+        initMode = 'bank_transfer';
+      } else {
+        const initRes = await fetch('/api/payments/paystack/initialize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            amountNaira: split.total,
+            orderNumber: 'PENDING',
+            customerName,
+            paymentMethod,
+            callbackUrl: window.location.origin,
+            metadata: { vendorCount: split.vendorSubOrders.length },
+          }),
+        });
+        const initData = (await initRes.json()) as {
+          mode?: string;
+          reference?: string;
+          authorizationUrl?: string;
+          message?: string;
+          error?: string;
+        };
+        if (!initRes.ok || !initData.reference) {
+          throw new Error(initData.error || 'Could not initialize payment reference.');
+        }
+        paymentReference = initData.reference;
+        initMode = initData.mode || 'configuration_required';
+        authorizationUrl = initData.authorizationUrl;
+        initMessage = initData.message;
       }
+
+      const bankNoteParts: string[] = [];
+      if (paymentMethod === 'bank_transfer') {
+        if (cleanSenderName) bankNoteParts.push(`Sender: ${cleanSenderName}`);
+        if (cleanSenderBank) bankNoteParts.push(`Bank: ${cleanSenderBank}`);
+        if (cleanTransferRef) bankNoteParts.push(`Ref: ${cleanTransferRef}`);
+      }
+      const baseInstructions = instructions.trim();
+      const combinedInstructions =
+        bankNoteParts.length > 0
+          ? `${baseInstructions ? `${baseInstructions} | ` : ''}Bank Transfer — ${bankNoteParts.join(', ')}`.slice(0, 400)
+          : baseInstructions.slice(0, 400);
 
       const created = await createMultiVendorOrder({
         customerId: userProfile.uid,
@@ -632,9 +749,9 @@ export function CheckoutPage({
         deliveryAddress: address,
         city,
         state,
-        deliveryInstructions: instructions,
+        deliveryInstructions: combinedInstructions,
         paymentMethod,
-        paymentReference: initData.reference,
+        paymentReference,
         commissionRate: split.commissionRate,
         subtotal: split.subtotal,
         deliveryFee: split.deliveryFee,
@@ -650,12 +767,18 @@ export function CheckoutPage({
       onOrderCreated();
       setConfirmation({
         orderNumber: created.orderNumber,
-        reference: initData.reference,
-        mode: initData.mode || 'configuration_required',
-        authorizationUrl: initData.authorizationUrl,
-        message: initData.message,
+        reference: paymentReference,
+        mode: initMode,
+        authorizationUrl,
+        message: initMessage,
         total: split.total,
         vendorCount: split.vendorSubOrders.length,
+        customerName,
+        city,
+        state,
+        senderName: cleanSenderName || undefined,
+        senderBank: cleanSenderBank || undefined,
+        enteredTransferRef: cleanTransferRef || undefined,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to place order. Please review your details.');
@@ -817,9 +940,21 @@ export function CheckoutPage({
             <div className="space-y-2.5">
               {(
                 [
-                  { id: 'paystack', title: 'Paystack Checkout', desc: 'Debit card, bank transfer, USSD, or QR' },
-                  { id: 'card', title: 'Debit Card (Paystack)', desc: 'Verve, Mastercard, and Visa issued in Nigeria' },
-                  { id: 'bank_transfer', title: 'Bank Transfer (Paystack)', desc: 'Instant virtual transfer confirmation' },
+                  {
+                    id: 'bank_transfer',
+                    title: 'Direct Bank Transfer (No card needed)',
+                    desc: 'Pay from your bank app and confirm receipt on WhatsApp',
+                  },
+                  {
+                    id: 'paystack',
+                    title: 'Paystack Checkout',
+                    desc: 'Debit card, bank transfer, USSD, or QR',
+                  },
+                  {
+                    id: 'card',
+                    title: 'Debit Card (Paystack)',
+                    desc: 'Verve, Mastercard, and Visa issued in Nigeria',
+                  },
                 ] as const
               ).map((m) => (
                 <label
@@ -844,9 +979,71 @@ export function CheckoutPage({
                 </label>
               ))}
             </div>
+
+            {paymentMethod === 'bank_transfer' && (
+              <div className="bg-[#F8F9F7] border border-[#E4E7E2] rounded-xl p-4 space-y-4">
+                <div className="flex items-start gap-2.5">
+                  <Building2 className="w-4 h-4 text-[#166534] shrink-0 mt-0.5" />
+                  <div className="text-xs text-[#526056] leading-relaxed">
+                    <p className="font-semibold text-[#142018] mb-0.5">How Direct Bank Transfer works</p>
+                    <p>
+                      Place your order first to get an order number and payment reference. Our order desk confirms our official bank account details on WhatsApp or via{' '}
+                      <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
+                        {ORDER_PHONE_PRIMARY}
+                      </a>{' '}
+                      /{' '}
+                      <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
+                        {ORDER_PHONE_SECONDARY}
+                      </a>{' '}
+                      before you transfer.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#E4E7E2]">
+                  <div className="sm:col-span-2">
+                    <p className="text-[11px] font-medium text-[#526056]">
+                      Already sent a transfer? Add your sender details below (optional)
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#526056] mb-1">Sender account name</label>
+                    <input
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      placeholder="Name on sending bank account"
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#D4DAD0] rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#526056] mb-1">Sender bank</label>
+                    <select
+                      value={senderBank}
+                      onChange={(e) => setSenderBank(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#D4DAD0] rounded-lg"
+                    >
+                      <option value="">Select bank (optional)</option>
+                      {NIGERIAN_BANKS.map((bank) => (
+                        <option key={bank} value={bank}>{bank}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#526056] mb-1">Transfer reference / session ID</label>
+                    <input
+                      value={transferRef}
+                      onChange={(e) => setTransferRef(e.target.value)}
+                      placeholder="Optional — leave blank to auto-generate a reference"
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#D4DAD0] rounded-lg font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             <p className="text-xs text-[#526056] flex items-center gap-1.5 pt-1">
               <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" />
-              Orders are confirmed only after backend Paystack verification. Secret keys never touch the browser.
+              Bank transfers are verified by our order desk before dispatch. Paystack payments are confirmed strictly on the server.
             </p>
           </section>
         </div>
@@ -969,7 +1166,11 @@ export function CheckoutPage({
             disabled={submitting}
             className="w-full py-3.5 text-sm font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors disabled:opacity-60 tabular-nums"
           >
-            {submitting ? 'Creating split order...' : `Place order · ${formatNaira(summary.total)}`}
+            {submitting
+              ? 'Creating split order...'
+              : paymentMethod === 'bank_transfer'
+                ? `Place order (Bank Transfer) · ${formatNaira(summary.total)}`
+                : `Place order · ${formatNaira(summary.total)}`}
           </button>
 
           <div className="pt-4 border-t border-[#ECEFE9] text-xs text-[#526056]">
