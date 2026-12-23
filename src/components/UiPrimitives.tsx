@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Package, Star } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Heart, Minus, Package, Plus, Star } from 'lucide-react';
 import { formatNaira, isSafeUrl } from '../lib/constants.ts';
 import type { Product } from '../types/marketplace.ts';
 
@@ -15,6 +15,12 @@ export function SafeImage({
   fallbackTitle?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+  }, [src]);
 
   if (failed || !isSafeUrl(src)) {
     return (
@@ -38,8 +44,9 @@ export function SafeImage({
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
+      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
-      className={className}
+      className={`${className} transition-[opacity,transform] duration-500 ease-out ${loaded ? 'opacity-100' : 'opacity-0'}`}
     />
   );
 }
@@ -78,32 +85,65 @@ export function ProductCard({
   product,
   onOpen,
   onAddToCart,
+  isSaved,
+  onToggleSave,
+  cartQty = 0,
+  onUpdateQty,
 }: {
   product: Product;
   onOpen: (productId: string) => void;
   onAddToCart: (product: Product) => void;
+  isSaved?: boolean;
+  onToggleSave?: (productId: string) => void;
+  cartQty?: number;
+  onUpdateQty?: (productId: string, qty: number) => void;
 }) {
   const outOfStock = product.stock <= 0 || product.status === 'unavailable';
+  const discountPct =
+    product.compareAtPrice && product.compareAtPrice > product.price
+      ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+      : 0;
 
   return (
-    <article className="group flex flex-col bg-white border border-[#E4E7E2] rounded-xl overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#CFD6CB]">
-      <button
-        type="button"
-        onClick={() => onOpen(product.id)}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F3EF] text-left focus-visible:outline-2 focus-visible:outline-[#166534]"
-      >
-        <SafeImage
-          src={product.imageUrl}
-          alt={product.name}
-          fallbackTitle={product.name}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-        />
-      </button>
+    <article className="group flex flex-col bg-white border border-[#E4E7E2] rounded-xl overflow-hidden transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[var(--shadow-card)] hover:border-[#CFD6CB]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F1F3EF]">
+        <button
+          type="button"
+          onClick={() => onOpen(product.id)}
+          className="w-full h-full block text-left"
+        >
+          <SafeImage
+            src={product.imageUrl}
+            alt={product.name}
+            fallbackTitle={product.name}
+            className="w-full h-full object-cover group-hover:scale-[1.045]"
+          />
+        </button>
 
-      <div className="flex flex-col flex-1 p-4">
-        <div className="flex items-center justify-between gap-2 text-xs text-[#526056] mb-1.5">
+        {discountPct > 0 && !outOfStock && (
+          <span className="absolute bottom-3 left-3 px-2 py-0.5 text-[11px] font-semibold text-white bg-[#142018]/80 backdrop-blur-[2px] rounded-md tabular-nums">
+            Save {discountPct}%
+          </span>
+        )}
+
+        {onToggleSave && (
+          <button
+            type="button"
+            aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+            onClick={() => onToggleSave(product.id)}
+            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 border border-[#E4E7E2]/80 text-[#142018] hover:border-[#EA580C] hover:scale-105 active:scale-90 flex items-center justify-center transition-all duration-150"
+          >
+            <Heart
+              className={`w-4 h-4 transition-transform duration-150 ${isSaved ? 'fill-[#EA580C] text-[#EA580C] scale-110' : 'text-[#526056]'}`}
+            />
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-col flex-1 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 text-xs text-[#6B776F] mb-1.5">
           <span className="truncate">{product.categoryName}</span>
-          <span className="flex items-center gap-1 shrink-0 tabular-nums">
+          <span className="flex items-center gap-1 shrink-0 tabular-nums text-[#142018] font-medium">
             <Star className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C]" />
             {product.rating.toFixed(1)}
           </span>
@@ -112,7 +152,7 @@ export function ProductCard({
         <button
           type="button"
           onClick={() => onOpen(product.id)}
-          className="text-left focus-visible:outline-2 focus-visible:outline-[#166534]"
+          className="text-left"
         >
           <h3 className="font-display text-base font-semibold text-[#142018] leading-snug line-clamp-1 group-hover:text-[#166534] transition-colors">
             {product.name}
@@ -123,26 +163,62 @@ export function ProductCard({
           {product.unit} · {product.sellerName}
         </p>
 
-        <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-[#F0F2EE] mt-4">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="font-mono text-sm font-semibold text-[#142018] tabular-nums">
+        <p className="text-xs text-[#6B776F] leading-relaxed mt-2 line-clamp-2 min-h-[2.45rem]">
+          {product.description}
+        </p>
+
+        {product.bulkMinQty && product.bulkPrice ? (
+          <p className="text-[11px] text-[#166534] mt-1.5 truncate tabular-nums">
+            Wholesale: {formatNaira(product.bulkPrice)} on {product.bulkMinQty}+ units
+          </p>
+        ) : (
+          <div className="h-[18px] mt-1.5" aria-hidden="true" />
+        )}
+
+        <div className="mt-auto pt-3.5 flex items-center justify-between gap-3 border-t border-[#F0F2EE]">
+          <div className="flex flex-col min-w-0">
+            <span className="font-mono text-[15px] font-semibold text-[#142018] tabular-nums leading-tight">
               {formatNaira(product.price)}
             </span>
             {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <span className="font-mono text-xs text-[#7B877E] line-through tabular-nums hidden sm:inline">
+              <span className="font-mono text-[11px] text-[#7B877E] line-through tabular-nums leading-tight mt-0.5">
                 {formatNaira(product.compareAtPrice)}
               </span>
             )}
           </div>
 
-          <button
-            type="button"
-            disabled={outOfStock}
-            onClick={() => onAddToCart(product)}
-            className="px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 bg-[#166534] text-white hover:bg-[#14532D] disabled:bg-[#E4E7E2] disabled:text-[#7B877E] disabled:cursor-not-allowed"
-          >
-            {outOfStock ? 'Sold out' : 'Add'}
-          </button>
+          {cartQty > 0 && onUpdateQty && !outOfStock ? (
+            <div className="inline-flex items-center border border-[#166534] rounded-lg bg-[#ECFDF3] shrink-0">
+              <button
+                type="button"
+                aria-label={`Decrease quantity of ${product.name}`}
+                onClick={() => onUpdateQty(product.id, cartQty - 1)}
+                className="p-2 text-[#14532D] hover:bg-[#166534]/10 rounded-l-lg transition-colors"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-2.5 text-xs font-semibold text-[#14532D] tabular-nums">
+                {cartQty}
+              </span>
+              <button
+                type="button"
+                aria-label={`Increase quantity of ${product.name}`}
+                onClick={() => onUpdateQty(product.id, Math.min(product.stock, cartQty + 1))}
+                className="p-2 text-[#14532D] hover:bg-[#166534]/10 rounded-r-lg transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={outOfStock}
+              onClick={() => onAddToCart(product)}
+              className="px-4 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 bg-[#166534] text-white hover:bg-[#14532D] active:scale-[0.98] disabled:bg-[#E4E7E2] disabled:text-[#7B877E] disabled:cursor-not-allowed"
+            >
+              {outOfStock ? 'Sold out' : 'Add'}
+            </button>
+          )}
         </div>
       </div>
     </article>

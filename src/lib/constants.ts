@@ -1,13 +1,27 @@
 import type { Category, PlatformSettings, Product, SellerProfile } from '../types/marketplace.ts';
 
 export const IMAGES = {
+  logo: '/src/assets/images/foodmarket_logo_1797931956289.jpg',
   hero: '/src/assets/images/hero_nigerian_market_1797929626329.jpg',
   rice: '/src/assets/images/product_ofada_rice_1797929626584.jpg',
+  foreignRice: '/src/assets/images/prod_foreign_rice_1798051126171.jpg',
+  localRice: '/src/assets/images/prod_local_rice_1798053706647.jpg',
   garriBeans: '/src/assets/images/product_garri_beans_1797929627921.jpg',
+  honeyBeans: '/src/assets/images/prod_honey_beans_1798051123533.jpg',
+  whiteBeans: '/src/assets/images/prod_white_beans_1798053706514.jpg',
   oils: '/src/assets/images/product_palm_oil_1797929628028.jpg',
+  groundnutOil: '/src/assets/images/prod_groundnut_oil_1798051126863.jpg',
+  egusiSeeds: '/src/assets/images/prod_egusi_seeds_1798051125980.jpg',
   seafoodSpices: '/src/assets/images/product_seafood_spices_1797929626108.jpg',
+  driedFish: '/src/assets/images/prod_dried_fish_1798051125538.jpg',
+  yamFlour: '/src/assets/images/prod_yam_flour_1798051126012.jpg',
+  semovitaFlour: '/src/assets/images/prod_semovita_flour_1798053707985.jpg',
+  cassavaFlour: '/src/assets/images/prod_cassava_flour_1798053709083.jpg',
   yamProduce: '/src/assets/images/product_yam_produce_1797929626113.jpg',
 } as const;
+
+export const ORDER_PHONE_PRIMARY = '08070630514';
+export const ORDER_PHONE_SECONDARY = '08185124969';
 
 export const NIGERIAN_STATES = [
   'Lagos',
@@ -38,6 +52,204 @@ export const LAGOS_CITIES = [
   'Badagry',
   'Magodo',
 ];
+
+export const LAGOS_DELIVERY_ZONES = [
+  {
+    id: 'mainland',
+    label: 'Lagos Mainland',
+    fee: 2000,
+    cities: ['Ikeja', 'Yaba', 'Surulere', 'Gbagada', 'Ogba', 'Maryland', 'Magodo', 'Ketu', 'Festac Town'],
+  },
+  {
+    id: 'island',
+    label: 'Lagos Island',
+    fee: 3000,
+    cities: ['Victoria Island', 'Ikoyi'],
+  },
+  {
+    id: 'lekki-ajah',
+    label: 'Lekki & Ajah Corridor',
+    fee: 3500,
+    cities: ['Lekki', 'Ajah'],
+  },
+  {
+    id: 'outskirts',
+    label: 'Ikorodu & Badagry',
+    fee: 4500,
+    cities: ['Ikorodu', 'Badagry'],
+  },
+  {
+    id: 'interstate',
+    label: 'Outside Lagos (Interstate)',
+    fee: 6000,
+    cities: [],
+  },
+];
+
+export function getDeliveryZone(state: string, city: string) {
+  if (state !== 'Lagos') return LAGOS_DELIVERY_ZONES[4];
+  const found = LAGOS_DELIVERY_ZONES.find((z) =>
+    z.cities.some((c) => c.toLowerCase() === city.toLowerCase()),
+  );
+  return found || LAGOS_DELIVERY_ZONES[0];
+}
+
+export interface FoodBundleItem {
+  name: string;
+  measure: string;
+}
+
+export interface FoodBundle {
+  id: string;
+  title: string;
+  price: number;
+  items: FoodBundleItem[];
+  productIds: string[];
+}
+
+export const WHATSAPP_ORDER_NUMBER = '2348070630514';
+
+export const PANTRY_BUNDLES: FoodBundle[] = [
+  {
+    id: 'bundle-family-food',
+    title: 'Family Food Bundle',
+    price: 25000,
+    items: [
+      { name: 'Rice', measure: '1 Paint + 2 Derica' },
+      { name: 'Beans', measure: '6 Derica' },
+      { name: 'Garri', measure: '1 Paint' },
+      { name: 'Groundnut Oil', measure: '1L' },
+      { name: 'Seasoning', measure: '1 pack' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-student',
+    title: 'Student Bundle',
+    price: 12500,
+    items: [
+      { name: 'Rice', measure: '6 Derica' },
+      { name: 'Beans', measure: '4 Derica' },
+      { name: 'Garri', measure: '1 Paint' },
+      { name: 'Groundnut', measure: '1 bottle' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-soup',
+    title: 'Soup Bundle',
+    price: 15000,
+    items: [
+      { name: 'Garri', measure: '1 Paint' },
+      { name: 'Egusi', measure: '2 Derica' },
+      { name: 'Palm Oil', measure: '1L' },
+      { name: 'Crayfish', measure: '1 Paint' },
+      { name: 'Seasoning', measure: '2 packs' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-breakfast',
+    title: 'Breakfast Bundle',
+    price: 9500,
+    items: [
+      { name: 'Garri', measure: '1 Paint' },
+      { name: 'Sugar', measure: '2 Derica' },
+      { name: 'Milk', measure: '1 tin' },
+      { name: 'Groundnut', measure: '1 bottle' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-jollof',
+    title: 'Jollof Bundle',
+    price: 18000,
+    items: [
+      { name: 'Rice', measure: '1 Paint' },
+      { name: 'Oil', measure: '1L' },
+      { name: 'Tomato Paste', measure: '3 tins' },
+      { name: 'Seasoning', measure: '2 packs' },
+      { name: 'Onion', measure: '1 Paint' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-swallow',
+    title: 'Swallow Bundle',
+    price: 14000,
+    items: [
+      { name: 'Garri', measure: '2 Paints' },
+      { name: 'Egusi', measure: '2 Derica' },
+      { name: 'Palm Oil', measure: '1L' },
+      { name: 'Stockfish', measure: 'small' },
+      { name: 'Pepper', measure: '2 Derica' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-big-family',
+    title: 'Big Family Bundle',
+    price: 45000,
+    items: [
+      { name: 'Rice', measure: '2 Paints + 4 Derica' },
+      { name: 'Beans', measure: '10 Derica' },
+      { name: 'Garri', measure: '2 Paints' },
+      { name: 'Oil', measure: '2L' },
+      { name: 'Seasoning', measure: '3 packs' },
+    ],
+    productIds: [],
+  },
+  {
+    id: 'bundle-bachelor',
+    title: 'Bachelor Bundle',
+    price: 7500,
+    items: [
+      { name: 'Rice', measure: '4 Derica' },
+      { name: 'Beans', measure: '2 Derica' },
+      { name: 'Garri', measure: '1 Paint' },
+      { name: 'Seasoning', measure: '1 pack' },
+    ],
+    productIds: [],
+  },
+];
+
+export function buildBundleWhatsAppUrl(bundle: FoodBundle): string {
+  const itemLines = bundle.items.map((item) => `- ${item.name}: ${item.measure}`).join('\n');
+  const message = `Hello FoodMarket, I would like to order the ${bundle.title} (${formatNaira(bundle.price)}):\n${itemLines}\n\nPlease confirm availability and Lagos delivery.`;
+  return `https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
+export const DEMO_PROMO_CODES = [
+  {
+    id: 'WELCOME5',
+    code: 'WELCOME5',
+    discountType: 'percent' as const,
+    value: 5,
+    minOrderAmount: 15000,
+    active: true,
+    description: '5% off orders from ₦15,000 for Lagos shoppers.',
+  },
+  {
+    id: 'LAGOS2000',
+    code: 'LAGOS2000',
+    discountType: 'fixed' as const,
+    value: 2000,
+    minOrderAmount: 35000,
+    active: true,
+    description: '₦2,000 instant savings on pantry orders above ₦35,000.',
+  },
+];
+
+export function getEffectiveUnitPrice(product: {
+  price: number;
+  bulkMinQty?: number;
+  bulkPrice?: number;
+}, quantity: number): number {
+  if (product.bulkMinQty && product.bulkPrice && product.bulkPrice > 0 && quantity >= product.bulkMinQty) {
+    return product.bulkPrice;
+  }
+  return product.price;
+}
 
 export const NIGERIAN_BANKS = [
   'Access Bank',
@@ -73,9 +285,10 @@ export const PRODUCT_UNITS = [
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   brandName: 'FoodMarket',
+  logoUrl: IMAGES.logo,
   tagline: 'Fresh Nigerian foodstuff delivered from verified Lagos vendors.',
   supportEmail: 'support@foodmarket.ng',
-  supportPhone: '+234 800 366 3627',
+  supportPhone: `${ORDER_PHONE_PRIMARY} / ${ORDER_PHONE_SECONDARY}`,
   commissionRate: 10,
   defaultDeliveryFee: 2500,
   freeDeliveryThreshold: 120000,
@@ -85,18 +298,18 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
 };
 
 export const INITIAL_CATEGORIES: Category[] = [
-  { id: 'rice-grains', name: 'Rice & Grains', slug: 'rice-grains', description: 'Ofada, local parboiled, foreign long-grain rice, millet, and guinea corn.', imageUrl: IMAGES.rice, sortOrder: 1 },
-  { id: 'beans-legumes', name: 'Beans & Legumes', slug: 'beans-legumes', description: 'Oloyin honey beans, white drum beans, brown beans, and soy beans.', imageUrl: IMAGES.garriBeans, sortOrder: 2 },
-  { id: 'garri-cassava', name: 'Garri & Cassava Products', slug: 'garri-cassava', description: 'Crispy Ijebu garri, Bendel yellow garri, cassava flour (lafun), and starch.', imageUrl: IMAGES.garriBeans, sortOrder: 3 },
-  { id: 'oils', name: 'Palm Oil & Groundnut Oil', slug: 'oils', description: 'Unrefined red palm oil, cold-pressed groundnut oil, and vegetable oil.', imageUrl: IMAGES.oils, sortOrder: 4 },
-  { id: 'cooking-ingredients', name: 'Cooking Ingredients', slug: 'cooking-ingredients', description: 'Egusi melon seeds, ogbono, iru locust beans, and tomato paste.', imageUrl: IMAGES.seafoodSpices, sortOrder: 5 },
-  { id: 'yam-yam-flour', name: 'Yam & Yam Flour', slug: 'yam-yam-flour', description: 'Fresh Puna yam tubers, Benue yam, and finely milled elubo yam flour.', imageUrl: IMAGES.yamProduce, sortOrder: 6 },
-  { id: 'semovita-wheat', name: 'Semovita & Wheat Products', slug: 'semovita-wheat', description: 'Semovita, wheat meal, poundo yam flour, and whole grain oats.', imageUrl: IMAGES.yamProduce, sortOrder: 7 },
-  { id: 'spices-seasonings', name: 'Spices & Seasonings', slug: 'spices-seasonings', description: 'Cameroon pepper, suya spice, curry, thyme, ginger, and stock cubes.', imageUrl: IMAGES.seafoodSpices, sortOrder: 8 },
-  { id: 'crayfish-seafood', name: 'Crayfish & Dried Seafood', slug: 'crayfish-seafood', description: 'Whole smoked crayfish, dried cat fish, stockfish, and bonga fish.', imageUrl: IMAGES.seafoodSpices, sortOrder: 9 },
-  { id: 'tubers-vegetables', name: 'Tubers & Vegetables', slug: 'tubers-vegetables', description: 'Sweet potatoes, plantain, fresh ata rodo, tatashe, and onions.', imageUrl: IMAGES.yamProduce, sortOrder: 10 },
-  { id: 'packaged-food', name: 'Packaged Food Products', slug: 'packaged-food', description: 'Noodles, pasta, milk, beverages, cereals, and canned goods.', imageUrl: IMAGES.rice, sortOrder: 11 },
-  { id: 'household-consumables', name: 'Other Household Consumables', slug: 'household-consumables', description: 'Everyday pantry staples, baking supplies, sugar, salt, and provisions.', imageUrl: IMAGES.oils, sortOrder: 12 },
+  { id: 'rice-grains', name: 'Rice & Grains', slug: 'rice-grains', description: 'Ofada, local parboiled, foreign long-grain rice, millet, and guinea corn.', imageUrl: '', sortOrder: 1 },
+  { id: 'beans-legumes', name: 'Beans & Legumes', slug: 'beans-legumes', description: 'Oloyin honey beans, white drum beans, brown beans, and soy beans.', imageUrl: '', sortOrder: 2 },
+  { id: 'garri-cassava', name: 'Garri & Cassava Products', slug: 'garri-cassava', description: 'Crispy Ijebu garri, Bendel yellow garri, cassava flour (lafun), and starch.', imageUrl: '', sortOrder: 3 },
+  { id: 'oils', name: 'Palm Oil & Groundnut Oil', slug: 'oils', description: 'Unrefined red palm oil, cold-pressed groundnut oil, and vegetable oil.', imageUrl: '', sortOrder: 4 },
+  { id: 'cooking-ingredients', name: 'Cooking Ingredients', slug: 'cooking-ingredients', description: 'Egusi melon seeds, ogbono, iru locust beans, and tomato paste.', imageUrl: '', sortOrder: 5 },
+  { id: 'yam-yam-flour', name: 'Yam & Yam Flour', slug: 'yam-yam-flour', description: 'Fresh Puna yam tubers, Benue yam, and finely milled elubo yam flour.', imageUrl: '', sortOrder: 6 },
+  { id: 'semovita-wheat', name: 'Semovita & Wheat Products', slug: 'semovita-wheat', description: 'Semovita, wheat meal, poundo yam flour, and whole grain oats.', imageUrl: '', sortOrder: 7 },
+  { id: 'spices-seasonings', name: 'Spices & Seasonings', slug: 'spices-seasonings', description: 'Cameroon pepper, suya spice, curry, thyme, ginger, and stock cubes.', imageUrl: '', sortOrder: 8 },
+  { id: 'crayfish-seafood', name: 'Crayfish & Dried Seafood', slug: 'crayfish-seafood', description: 'Whole smoked crayfish, dried cat fish, stockfish, and bonga fish.', imageUrl: '', sortOrder: 9 },
+  { id: 'tubers-vegetables', name: 'Tubers & Vegetables', slug: 'tubers-vegetables', description: 'Sweet potatoes, plantain, fresh ata rodo, tatashe, and onions.', imageUrl: '', sortOrder: 10 },
+  { id: 'packaged-food', name: 'Packaged Food Products', slug: 'packaged-food', description: 'Noodles, pasta, milk, beverages, cereals, and canned goods.', imageUrl: '', sortOrder: 11 },
+  { id: 'household-consumables', name: 'Other Household Consumables', slug: 'household-consumables', description: 'Everyday pantry staples, baking supplies, sugar, salt, and provisions.', imageUrl: '', sortOrder: 12 },
 ];
 
 export const DEMO_SELLERS: SellerProfile[] = [
@@ -161,6 +374,8 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5kg',
     minOrderQty: 1,
     stock: 64,
+    bulkMinQty: 4,
+    bulkPrice: 17200,
     imageUrl: IMAGES.rice,
     location: 'Ketu, Lagos',
     featured: true,
@@ -183,7 +398,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '50kg',
     minOrderQty: 1,
     stock: 22,
-    imageUrl: IMAGES.rice,
+    imageUrl: IMAGES.foreignRice,
     location: 'Ketu, Lagos',
     isBestSeller: true,
     rating: 4.8,
@@ -203,7 +418,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '25kg',
     minOrderQty: 1,
     stock: 30,
-    imageUrl: IMAGES.rice,
+    imageUrl: IMAGES.localRice,
     location: 'Ketu, Lagos',
     isNewArrival: true,
     rating: 4.6,
@@ -224,6 +439,8 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '10kg',
     minOrderQty: 1,
     stock: 80,
+    bulkMinQty: 5,
+    bulkPrice: 11500,
     imageUrl: IMAGES.garriBeans,
     location: 'Lekki, Lagos',
     featured: true,
@@ -246,7 +463,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5kg',
     minOrderQty: 1,
     stock: 48,
-    imageUrl: IMAGES.garriBeans,
+    imageUrl: IMAGES.honeyBeans,
     location: 'Lekki, Lagos',
     featured: true,
     rating: 4.8,
@@ -266,7 +483,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5kg',
     minOrderQty: 1,
     stock: 39,
-    imageUrl: IMAGES.garriBeans,
+    imageUrl: IMAGES.whiteBeans,
     location: 'Lekki, Lagos',
     isNewArrival: true,
     rating: 4.7,
@@ -287,6 +504,8 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5 litres',
     minOrderQty: 1,
     stock: 54,
+    bulkMinQty: 4,
+    bulkPrice: 14400,
     imageUrl: IMAGES.oils,
     location: 'Yaba, Lagos',
     featured: true,
@@ -309,7 +528,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5 litres',
     minOrderQty: 1,
     stock: 41,
-    imageUrl: IMAGES.oils,
+    imageUrl: IMAGES.groundnutOil,
     location: 'Yaba, Lagos',
     isNewArrival: true,
     rating: 4.8,
@@ -329,7 +548,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '2kg',
     minOrderQty: 1,
     stock: 60,
-    imageUrl: IMAGES.seafoodSpices,
+    imageUrl: IMAGES.egusiSeeds,
     location: 'Yaba, Lagos',
     featured: true,
     rating: 4.8,
@@ -370,7 +589,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '1kg',
     minOrderQty: 1,
     stock: 19,
-    imageUrl: IMAGES.seafoodSpices,
+    imageUrl: IMAGES.driedFish,
     location: 'Yaba, Lagos',
     isNewArrival: true,
     rating: 4.7,
@@ -390,7 +609,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5kg',
     minOrderQty: 1,
     stock: 46,
-    imageUrl: IMAGES.yamProduce,
+    imageUrl: IMAGES.yamFlour,
     location: 'Lekki, Lagos',
     isBestSeller: true,
     rating: 4.8,
@@ -410,7 +629,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5kg',
     minOrderQty: 1,
     stock: 72,
-    imageUrl: IMAGES.yamProduce,
+    imageUrl: IMAGES.semovitaFlour,
     location: 'Lekki, Lagos',
     rating: 4.7,
     reviewCount: 21,
@@ -429,7 +648,7 @@ export const DEMO_PRODUCTS: Product[] = [
     unit: '5kg',
     minOrderQty: 1,
     stock: 44,
-    imageUrl: IMAGES.yamProduce,
+    imageUrl: IMAGES.cassavaFlour,
     location: 'Ketu, Lagos',
     isNewArrival: true,
     rating: 4.6,
@@ -459,6 +678,10 @@ export const DEMO_PRODUCTS: Product[] = [
     isDemo: true,
   },
 ];
+
+export const DEMO_PRODUCT_IMAGE_BY_ID: Record<string, string> = Object.fromEntries(
+  DEMO_PRODUCTS.map((p) => [p.id, p.imageUrl]),
+);
 
 export const TESTIMONIALS = [
   {

@@ -1,12 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Minus, Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import { LAGOS_CITIES, NIGERIAN_STATES, formatNaira } from '../lib/constants.ts';
+import { ArrowLeft, Check, CheckCircle2, Copy, Minus, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  LAGOS_CITIES,
+  NIGERIAN_STATES,
+  ORDER_PHONE_PRIMARY,
+  ORDER_PHONE_SECONDARY,
+  formatNaira,
+  getDeliveryZone,
+  getEffectiveUnitPrice,
+} from '../lib/constants.ts';
 import { createMultiVendorOrder } from '../lib/marketplaceService.ts';
 import type {
   AppRoute,
   CartItem,
   PaymentMethod,
   PlatformSettings,
+  PromoCode,
   SavedAddress,
   SellerProfile,
   UserProfile,
@@ -17,6 +26,8 @@ function groupCartByVendor(
   cart: CartItem[],
   sellers: SellerProfile[],
   settings: PlatformSettings,
+  zoneDeliveryFee?: number,
+  appliedPromo?: PromoCode | null,
 ) {
   const map = new Map<
     string,
@@ -34,7 +45,8 @@ function groupCartByVendor(
   const rate = settings.commissionRate / 100;
 
   for (const item of cart) {
-    const lineTotal = item.product.price * item.quantity;
+    const unitPrice = getEffectiveUnitPrice(item.product, item.quantity);
+    const lineTotal = unitPrice * item.quantity;
     const comm = Math.round(lineTotal * rate);
     const net = lineTotal - comm;
     const seller = sellers.find((s) => s.id === item.product.sellerId);
@@ -48,7 +60,7 @@ function groupCartByVendor(
       map.set(item.product.sellerId, {
         sellerId: item.product.sellerId,
         sellerName: item.product.sellerName,
-        deliveryFee: seller?.deliveryFee ?? settings.defaultDeliveryFee,
+        deliveryFee: zoneDeliveryFee ?? seller?.deliveryFee ?? settings.defaultDeliveryFee,
         subtotal: lineTotal,
         commissionAmount: comm,
         netSellerAmount: net,
@@ -68,12 +80,20 @@ function groupCartByVendor(
   }));
 
   const deliveryFee = adjusted.reduce((s, g) => s + g.deliveryFee, 0);
+  let discountAmount = 0;
+  if (appliedPromo && appliedPromo.active && subtotal >= appliedPromo.minOrderAmount) {
+    discountAmount =
+      appliedPromo.discountType === 'percent'
+        ? Math.min(subtotal, Math.round((subtotal * appliedPromo.value) / 100))
+        : Math.min(subtotal, Math.round(appliedPromo.value));
+  }
   const commissionTotal = adjusted.reduce((s, g) => s + g.commissionAmount, 0);
   return {
     groups: adjusted,
     subtotal,
     deliveryFee,
-    total: subtotal + deliveryFee,
+    discountAmount,
+    total: Math.max(0, subtotal + deliveryFee - discountAmount),
     commissionTotal,
     qualifiesFree,
   };
@@ -156,8 +176,11 @@ export function CartPage({
               </div>
 
               <div className="divide-y divide-[#ECEFE9]">
-                {group.items.map(({ product, quantity }) => (
-                  <div key={product.id} className="p-5 flex gap-4 items-center">
+                {group.items.map(({ product, quantity }) => {
+                  const unitPrice = getEffectiveUnitPrice(product, quantity);
+                  const isBulkApplied = unitPrice < product.price;
+                  return (
+                  <div key={product.id} className="p-5 flex gap-4 items-start">
                     <div className="w-20 h-16 rounded-lg overflow-hidden bg-[#F1F3EF] shrink-0">
                       <SafeImage
                         src={product.imageUrl}
@@ -175,8 +198,16 @@ export function CartPage({
                         {product.name}
                       </button>
                       <p className="text-xs text-[#526056] mt-0.5 tabular-nums">
-                        {product.unit} · {formatNaira(product.price)} each
+                        {product.unit} · {formatNaira(unitPrice)} each
+                        {isBulkApplied && (
+                          <span className="text-[#166534] font-medium"> (wholesale rate applied)</span>
+                        )}
                       </p>
+                      {product.description && (
+                        <p className="text-xs text-[#6B776F] leading-relaxed mt-1.5 max-w-xl">
+                          {product.description}
+                        </p>
+                      )}
                       <div className="mt-3 flex items-center gap-3">
                         <div className="inline-flex items-center border border-[#D4DAD0] rounded-lg">
                           <button
@@ -207,11 +238,19 @@ export function CartPage({
                         </button>
                       </div>
                     </div>
-                    <div className="font-mono text-sm font-semibold text-[#142018] tabular-nums shrink-0">
-                      {formatNaira(product.price * quantity)}
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-sm font-semibold text-[#142018] tabular-nums">
+                        {formatNaira(unitPrice * quantity)}
+                      </div>
+                      {isBulkApplied && (
+                        <div className="font-mono text-xs text-[#7B877E] line-through tabular-nums">
+                          {formatNaira(product.price * quantity)}
+                        </div>
+                      )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
           ))}
@@ -236,10 +275,26 @@ export function CartPage({
             </div>
           </dl>
 
-          {!summary.qualifiesFree && settings.freeDeliveryThreshold > 0 && (
-            <p className="text-xs text-[#166534] mt-4">
-              Add {formatNaira(settings.freeDeliveryThreshold - summary.subtotal)} more for free Lagos delivery.
-            </p>
+          {settings.freeDeliveryThreshold > 0 && (
+            <div className="mt-5 pt-4 border-t border-[#ECEFE9]">
+              <p className="text-xs text-[#142018] mb-2 tabular-nums">
+                {summary.qualifiesFree ? (
+                  <span className="font-medium text-[#166534]">Free Lagos delivery unlocked!</span>
+                ) : (
+                  <>
+                    Add <strong className="font-mono">{formatNaira(settings.freeDeliveryThreshold - summary.subtotal)}</strong> more for free Lagos delivery.
+                  </>
+                )}
+              </p>
+              <div className="h-1.5 w-full bg-[#E4E7E2] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#166534] transition-transform duration-300 origin-left"
+                  style={{
+                    transform: `scaleX(${Math.min(1, summary.subtotal / settings.freeDeliveryThreshold)})`,
+                  }}
+                />
+              </div>
+            </div>
           )}
 
           <button
@@ -249,6 +304,21 @@ export function CartPage({
           >
             Proceed to checkout
           </button>
+
+          <div className="mt-5 pt-4 border-t border-[#ECEFE9] text-xs text-[#526056]">
+            <p className="mb-1.5 inline-flex items-center gap-1.5 font-medium text-[#142018]">
+              <Phone className="w-3.5 h-3.5 text-[#166534]" />
+              Prefer to order by phone?
+            </p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums">
+              <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="text-[#166534] hover:underline">
+                {ORDER_PHONE_PRIMARY}
+              </a>
+              <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="text-[#166534] hover:underline">
+                {ORDER_PHONE_SECONDARY}
+              </a>
+            </div>
+          </div>
         </aside>
       </div>
     </div>
@@ -259,6 +329,7 @@ export function CheckoutPage({
   cart,
   sellers,
   settings,
+  promoCodes,
   userProfile,
   savedAddresses,
   onOrderCreated,
@@ -267,6 +338,7 @@ export function CheckoutPage({
   cart: CartItem[];
   sellers: SellerProfile[];
   settings: PlatformSettings;
+  promoCodes: PromoCode[];
   userProfile: UserProfile | null;
   savedAddresses: SavedAddress[];
   onOrderCreated: () => void;
@@ -281,8 +353,12 @@ export function CheckoutPage({
   const [city, setCity] = useState(defaultAddr?.city || 'Ikeja');
   const [instructions, setInstructions] = useState(defaultAddr?.instructions || '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('paystack');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
+  const [promoMessage, setPromoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [copiedField, setCopiedField] = useState<'order' | 'ref' | null>(null);
   const [confirmation, setConfirmation] = useState<{
     orderNumber: string;
     reference: string;
@@ -293,10 +369,40 @@ export function CheckoutPage({
     vendorCount: number;
   } | null>(null);
 
+  const copyText = (text: string, field: 'order' | 'ref') => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 1800);
+    });
+  };
+
+  const zone = getDeliveryZone(state, city);
   const summary = useMemo(
-    () => groupCartByVendor(cart, sellers, settings),
-    [cart, sellers, settings],
+    () => groupCartByVendor(cart, sellers, settings, zone.fee, appliedPromo),
+    [cart, sellers, settings, zone.fee, appliedPromo],
   );
+
+  const handleApplyPromo = () => {
+    const clean = promoInput.trim().toUpperCase();
+    if (!clean) {
+      setAppliedPromo(null);
+      setPromoMessage('');
+      return;
+    }
+    const found = promoCodes.find((p) => p.code.toUpperCase() === clean && p.active);
+    if (!found) {
+      setAppliedPromo(null);
+      setPromoMessage('Promo code not found or inactive.');
+      return;
+    }
+    if (summary.subtotal < found.minOrderAmount) {
+      setAppliedPromo(null);
+      setPromoMessage(`Requires minimum subtotal of ${formatNaira(found.minOrderAmount)}.`);
+      return;
+    }
+    setAppliedPromo(found);
+    setPromoMessage(`Applied ${found.code} (${found.discountType === 'percent' ? `${found.value}% off` : `${formatNaira(found.value)} off`}).`);
+  };
 
   if (confirmation) {
     return (
@@ -308,12 +414,42 @@ export function CheckoutPage({
           <h1 className="font-display text-2xl font-bold text-[#142018] mb-2">
             Order {confirmation.orderNumber} created
           </h1>
-          <p className="text-sm text-[#526056] leading-relaxed mb-6">
+          <p className="text-sm text-[#526056] leading-relaxed mb-5">
             Your multi-vendor order has been split into {confirmation.vendorCount}{' '}
             {confirmation.vendorCount === 1 ? 'vendor sub-order' : 'vendor sub-orders'} totaling{' '}
-            <strong className="font-mono text-[#142018]">{formatNaira(confirmation.total)}</strong>.
-            Payment reference: <span className="font-mono text-[#142018]">{confirmation.reference}</span>.
+            <strong className="font-mono text-[#142018] tabular-nums">{formatNaira(confirmation.total)}</strong>.
           </p>
+
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 p-4 bg-[#F8F9F7] border border-[#E4E7E2] rounded-xl text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <dt className="text-[#6B776F]">Order number</dt>
+                <dd className="font-mono font-semibold text-[#142018] mt-0.5">{confirmation.orderNumber}</dd>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyText(confirmation.orderNumber, 'order')}
+                className="p-1.5 text-[#526056] hover:text-[#166534] rounded-md"
+                aria-label="Copy order number"
+              >
+                {copiedField === 'order' ? <Check className="w-4 h-4 text-[#166534]" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <dt className="text-[#6B776F]">Payment reference</dt>
+                <dd className="font-mono font-semibold text-[#142018] mt-0.5 truncate">{confirmation.reference}</dd>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyText(confirmation.reference, 'ref')}
+                className="p-1.5 text-[#526056] hover:text-[#166534] rounded-md shrink-0"
+                aria-label="Copy payment reference"
+              >
+                {copiedField === 'ref' ? <Check className="w-4 h-4 text-[#166534]" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </div>
+          </dl>
 
           {confirmation.authorizationUrl ? (
             <div className="bg-[#ECFDF3] border border-[#BBF7D0] rounded-xl p-5 mb-6">
@@ -406,6 +542,17 @@ export function CheckoutPage({
           commissionRate: settings.commissionRate,
           defaultDeliveryFee: settings.defaultDeliveryFee,
           freeDeliveryThreshold: settings.freeDeliveryThreshold,
+          zoneDeliveryFee: zone.fee,
+          ...(appliedPromo
+            ? {
+                promo: {
+                  code: appliedPromo.code,
+                  discountType: appliedPromo.discountType,
+                  value: appliedPromo.value,
+                  minOrderAmount: appliedPromo.minOrderAmount,
+                },
+              }
+            : {}),
           items: cart.map(({ product, quantity }) => ({
             productId: product.id,
             sellerId: product.sellerId,
@@ -414,6 +561,8 @@ export function CheckoutPage({
             unit: product.unit,
             imageUrl: product.imageUrl,
             price: product.price,
+            ...(product.bulkMinQty ? { bulkMinQty: product.bulkMinQty } : {}),
+            ...(product.bulkPrice ? { bulkPrice: product.bulkPrice } : {}),
             quantity,
             deliveryFee: sellers.find((s) => s.id === product.sellerId)?.deliveryFee,
           })),
@@ -489,6 +638,9 @@ export function CheckoutPage({
         commissionRate: split.commissionRate,
         subtotal: split.subtotal,
         deliveryFee: split.deliveryFee,
+        deliveryZone: zone.label,
+        promoCode: summary.discountAmount > 0 ? appliedPromo?.code : undefined,
+        discountAmount: summary.discountAmount,
         total: split.total,
         commissionTotal: split.commissionTotal,
         vendorSubOrders: split.vendorSubOrders,
@@ -523,7 +675,17 @@ export function CheckoutPage({
         Back to cart
       </button>
 
-      <h1 className="font-display text-3xl font-bold text-[#142018] mb-8">Checkout</h1>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-[#142018]">Checkout</h1>
+          <p className="text-xs text-[#526056] mt-1">
+            01. Delivery & Payment · 02. Server verification & vendor dispatch
+          </p>
+        </div>
+        <p className="text-xs text-[#166534] font-medium tabular-nums">
+          Zone: {zone.label} · Delivery {summary.qualifiesFree ? 'Free' : formatNaira(zone.fee)}
+        </p>
+      </div>
 
       <form onSubmit={handleCheckout} className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         <div className="lg:col-span-7 space-y-6">
@@ -696,19 +858,85 @@ export function CheckoutPage({
           <div className="divide-y divide-[#ECEFE9]">
             {summary.groups.map((g) => (
               <div key={g.sellerId} className="py-3.5 first:pt-0">
-                <div className="flex justify-between text-sm font-semibold text-[#142018] mb-1">
+                <div className="flex justify-between text-sm font-semibold text-[#142018] mb-1.5">
                   <span>{g.sellerName}</span>
                   <span className="font-mono tabular-nums">{formatNaira(g.subtotal + g.deliveryFee)}</span>
                 </div>
-                <p className="text-xs text-[#526056]">
-                  {g.items.length} item{g.items.length > 1 ? 's' : ''} · Subtotal {formatNaira(g.subtotal)} · Delivery{' '}
-                  {g.deliveryFee === 0 ? 'Free' : formatNaira(g.deliveryFee)}
-                </p>
-                <p className="text-[11px] text-[#6B776F] mt-0.5 tabular-nums">
-                  Includes {settings.commissionRate}% platform fee ({formatNaira(g.commissionAmount)}) · Seller receives {formatNaira(g.netSellerAmount)}
+                <ul className="space-y-2.5 mb-2">
+                  {g.items.map(({ product, quantity }) => {
+                    const unitPrice = getEffectiveUnitPrice(product, quantity);
+                    return (
+                      <li key={product.id} className="text-xs">
+                        <div className="flex justify-between text-[#142018] gap-3 font-medium">
+                          <span className="truncate">{quantity} × {product.name} ({product.unit})</span>
+                          <span className="font-mono tabular-nums shrink-0">{formatNaira(unitPrice * quantity)}</span>
+                        </div>
+                        {product.description && (
+                          <p className="text-[11px] text-[#526056] leading-relaxed mt-0.5">
+                            {product.description}
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="text-[11px] text-[#6B776F] tabular-nums">
+                  Delivery: {g.deliveryFee === 0 ? 'Free' : formatNaira(g.deliveryFee)} · Protected vendor sub-order
                 </p>
               </div>
             ))}
+          </div>
+
+          <div className="pt-3 border-t border-[#ECEFE9]">
+            <label className="block text-xs font-medium text-[#526056] mb-1.5">Promo voucher</label>
+            <div className="flex gap-2">
+              <input
+                value={promoInput}
+                onChange={(e) => setPromoInput(e.target.value)}
+                placeholder="Enter code"
+                className="flex-1 px-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg uppercase font-mono"
+              />
+              <button
+                type="button"
+                onClick={handleApplyPromo}
+                className="px-3.5 py-2 text-xs font-medium text-[#142018] border border-[#D4DAD0] rounded-lg hover:border-[#166534]"
+              >
+                Apply
+              </button>
+            </div>
+            {promoCodes.filter((p) => p.active).length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {promoCodes
+                  .filter((p) => p.active)
+                  .slice(0, 3)
+                  .map((promo) => (
+                    <button
+                      key={promo.code}
+                      type="button"
+                      onClick={() => {
+                        setPromoInput(promo.code);
+                        if (summary.subtotal >= promo.minOrderAmount) {
+                          setAppliedPromo(promo);
+                          setPromoMessage(
+                            `Applied ${promo.code} (${promo.discountType === 'percent' ? `${promo.value}% off` : `${formatNaira(promo.value)} off`}).`,
+                          );
+                        } else {
+                          setAppliedPromo(null);
+                          setPromoMessage(`Requires minimum subtotal of ${formatNaira(promo.minOrderAmount)}.`);
+                        }
+                      }}
+                      className="text-[11px] font-mono px-2 py-1 border border-[#D4DAD0] rounded-md text-[#166534] bg-[#ECFDF3]/50 hover:border-[#166534] transition-colors"
+                    >
+                      {promo.code}
+                    </button>
+                  ))}
+              </div>
+            )}
+            {promoMessage && (
+              <p className={`text-[11px] mt-1.5 ${appliedPromo ? 'text-[#166534]' : 'text-[#B45309]'}`}>
+                {promoMessage}
+              </p>
+            )}
           </div>
 
           <dl className="pt-4 border-t border-[#E4E7E2] space-y-2 text-sm">
@@ -717,11 +945,17 @@ export function CheckoutPage({
               <dd className="font-mono tabular-nums">{formatNaira(summary.subtotal)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-[#526056]">Delivery</dt>
+              <dt className="text-[#526056]">Delivery ({zone.label})</dt>
               <dd className="font-mono tabular-nums">
                 {summary.deliveryFee === 0 ? 'Free' : formatNaira(summary.deliveryFee)}
               </dd>
             </div>
+            {summary.discountAmount > 0 && (
+              <div className="flex justify-between text-[#166534]">
+                <dt>Promo discount ({appliedPromo?.code})</dt>
+                <dd className="font-mono tabular-nums">−{formatNaira(summary.discountAmount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between text-base font-bold text-[#142018] pt-2 border-t border-[#ECEFE9]">
               <dt>Total payable</dt>
               <dd className="font-mono tabular-nums">{formatNaira(summary.total)}</dd>
@@ -737,6 +971,23 @@ export function CheckoutPage({
           >
             {submitting ? 'Creating split order...' : `Place order · ${formatNaira(summary.total)}`}
           </button>
+
+          <div className="pt-4 border-t border-[#ECEFE9] text-xs text-[#526056]">
+            <p className="mb-1 inline-flex items-center gap-1.5 font-medium text-[#142018]">
+              <Phone className="w-3.5 h-3.5 text-[#166534]" />
+              Need help placing this order online?
+            </p>
+            <p className="leading-relaxed">
+              Call{' '}
+              <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="font-mono font-medium text-[#166534] hover:underline tabular-nums">
+                {ORDER_PHONE_PRIMARY}
+              </a>{' '}
+              or{' '}
+              <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono font-medium text-[#166534] hover:underline tabular-nums">
+                {ORDER_PHONE_SECONDARY}
+              </a>.
+            </p>
+          </div>
         </aside>
       </form>
     </div>

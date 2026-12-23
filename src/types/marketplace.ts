@@ -82,6 +82,8 @@ export interface Product {
   unit: string;
   minOrderQty: number;
   stock: number;
+  bulkMinQty?: number;
+  bulkPrice?: number;
   imageUrl: string;
   images?: string[];
   location: string;
@@ -141,6 +143,9 @@ export interface Order {
   deliveryInstructions?: string;
   subtotal: number;
   deliveryFee: number;
+  deliveryZone?: string;
+  promoCode?: string;
+  discountAmount?: number;
   total: number;
   commissionRate: number;
   commissionTotal: number;
@@ -175,6 +180,8 @@ export interface SubOrder {
   items: OrderItemSnapshot[];
   rejectionReason?: string;
   deliveryNote?: string;
+  deliveryPin?: string;
+  pinVerified?: boolean;
   commissionRecorded: boolean;
   isDemo?: boolean;
   createdAt?: unknown;
@@ -255,6 +262,7 @@ export interface OrderMessage {
 
 export interface PlatformSettings {
   brandName: string;
+  logoUrl?: string;
   tagline: string;
   supportEmail: string;
   supportPhone: string;
@@ -277,6 +285,42 @@ export interface AuditLog {
   createdAt?: unknown;
 }
 
+export interface PromoCode {
+  id: string;
+  code: string;
+  discountType: 'percent' | 'fixed';
+  value: number;
+  minOrderAmount: number;
+  active: boolean;
+  description: string;
+  createdAt?: unknown;
+}
+
+export interface PantryBundle {
+  id: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  productIds: string[];
+  savingsLabel: string;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt?: unknown;
+}
+
+export interface DeliveryZoneOption {
+  id: string;
+  label: string;
+  fee: number;
+  cities: string[];
+}
+
 export type AppRoute =
   | { page: 'home' }
   | { page: 'shop'; category?: string; search?: string; filter?: string }
@@ -287,7 +331,7 @@ export type AppRoute =
   | { page: 'checkout' }
   | { page: 'auth' }
   | { page: 'seller-register' }
-  | { page: 'customer-dashboard'; tab?: 'overview' | 'orders' | 'addresses' | 'reviews' | 'profile' }
-  | { page: 'seller-dashboard'; tab?: 'overview' | 'products' | 'orders' | 'financials' | 'payouts' | 'settings' }
-  | { page: 'admin-dashboard'; tab?: 'overview' | 'sellers' | 'products' | 'categories' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'reviews' | 'settings' | 'audit' }
+  | { page: 'customer-dashboard'; tab?: 'overview' | 'orders' | 'saved' | 'addresses' | 'notifications' | 'profile' }
+  | { page: 'seller-dashboard'; tab?: 'overview' | 'products' | 'orders' | 'financials' | 'payouts' | 'notifications' | 'settings' }
+  | { page: 'admin-dashboard'; tab?: 'overview' | 'sellers' | 'products' | 'categories' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'reviews' | 'settings' | 'audit' }
   | { page: 'info'; slug: 'about' | 'contact' | 'faq' | 'terms' | 'privacy' | 'refund-policy' };

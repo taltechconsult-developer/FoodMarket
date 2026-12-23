@@ -17,20 +17,27 @@ import {
   adminUpdateRefundStatus,
   adminUpdateSellerStatus,
   deleteProductDoc,
+  deletePromoCode,
   downloadTransactionsCsv,
+  listOrderMessages,
+  listPromoCodes,
   loadAdminWorkspaceData,
   removeCategory,
   saveCategory,
   savePlatformSettings,
+  savePromoCode,
   seedDemoMarketplaceData,
+  sendOrderMessage,
 } from '../lib/marketplaceService.ts';
 import type {
   AuditLog,
   Category,
   Order,
+  OrderMessage,
   PayoutRequest,
   PlatformSettings,
   Product,
+  PromoCode,
   RefundRequest,
   Review,
   SellerPrivate,
@@ -42,15 +49,17 @@ import type {
 import { KpiMetric, StatusLabel } from '../components/UiPrimitives.tsx';
 
 export function AdminDashboard({
+  adminUser,
   settings,
   onSettingsUpdated,
   onCatalogUpdated,
 }: {
+  adminUser: UserProfile;
   settings: PlatformSettings;
   onSettingsUpdated: (next: PlatformSettings) => void;
   onCatalogUpdated: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
+  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -65,6 +74,7 @@ export function AdminDashboard({
   const [refunds, setRefunds] = useState<RefundRequest[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [promos, setPromos] = useState<PromoCode[]>([]);
   const [paystackInfo, setPaystackInfo] = useState<{ paystackConfigured: boolean; paystackMode: string } | null>(null);
 
   // Category form
@@ -72,13 +82,28 @@ export function AdminDashboard({
   const [catDesc, setCatDesc] = useState('');
   const [catOrder, setCatOrder] = useState('13');
 
+  // Promo form
+  const [promoCode, setPromoCode] = useState('');
+  const [promoType, setPromoType] = useState<'percent' | 'fixed'>('percent');
+  const [promoValue, setPromoValue] = useState('5');
+  const [promoMin, setPromoMin] = useState('15000');
+  const [promoDesc, setPromoDesc] = useState('');
+
+  // Admin dispute chat drawer
+  const [chatSub, setChatSub] = useState<SubOrder | null>(null);
+  const [chatMessages, setChatMessages] = useState<OrderMessage[]>([]);
+  const [chatBody, setChatBody] = useState('');
+
   // Platform settings form
   const [formSettings, setFormSettings] = useState<PlatformSettings>(settings);
 
   const loadWorkspace = async () => {
     setLoading(true);
     try {
-      const data = await loadAdminWorkspaceData();
+      const [data, promoList] = await Promise.all([
+        loadAdminWorkspaceData(),
+        listPromoCodes(),
+      ]);
       setUsers(data.users);
       setSellers(data.sellers);
       setSellerPrivateMap(data.sellerPrivateMap);
@@ -91,6 +116,7 @@ export function AdminDashboard({
       setRefunds(data.refunds);
       setReviews(data.reviews);
       setAuditLogs(data.auditLogs);
+      setPromos(promoList);
       const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
       if (h) setPaystackInfo(h);
     } finally {
@@ -101,6 +127,11 @@ export function AdminDashboard({
   useEffect(() => {
     void loadWorkspace();
   }, []);
+
+  useEffect(() => {
+    if (!chatSub) return;
+    void listOrderMessages(chatSub.id).then(setChatMessages);
+  }, [chatSub]);
 
   const paidVolume = useMemo(
     () => orders.filter((o) => o.paymentStatus === 'paid').reduce((s, o) => s + o.total, 0),
@@ -169,6 +200,7 @@ export function AdminDashboard({
             ['sellers', `Sellers (${sellers.length})`],
             ['products', `Products (${products.length})`],
             ['categories', `Categories (${categories.length})`],
+            ['promos', `Promos (${promos.length})`],
             ['orders', `Orders (${orders.length})`],
             ['financials', 'Ledger'],
             ['payouts', `Payouts (${payouts.length})`],
@@ -409,6 +441,69 @@ export function AdminDashboard({
             </div>
           )}
 
+          {tab === 'promos' && (
+            <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-7 bg-white border border-[#E4E7E2] rounded-xl divide-y divide-[#ECEFE9]">
+                {promos.map((p) => (
+                  <div key={p.id} className="px-5 py-4 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="font-mono text-sm font-semibold text-[#142018]">
+                        {p.code} · {p.discountType === 'percent' ? `${p.value}% off` : `${formatNaira(p.value)} off`}
+                      </p>
+                      <p className="text-xs text-[#526056]">
+                        Min {formatNaira(p.minOrderAmount)} · {p.active ? 'Active' : 'Paused'} · {p.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await deletePromoCode(p.code);
+                        setFeedback(`Deleted promo ${p.code}.`);
+                        await loadWorkspace();
+                        await onCatalogUpdated();
+                      }}
+                      className="text-xs text-[#B91C1C] hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  await savePromoCode({
+                    code: promoCode,
+                    discountType: promoType,
+                    value: Number(promoValue),
+                    minOrderAmount: Number(promoMin),
+                    active: true,
+                    description: promoDesc || 'Marketplace promotional voucher.',
+                  });
+                  setPromoCode('');
+                  setPromoDesc('');
+                  setFeedback('Promo voucher saved.');
+                  await loadWorkspace();
+                  await onCatalogUpdated();
+                }}
+                className="lg:col-span-5 bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-4"
+              >
+                <h2 className="font-display text-lg font-semibold text-[#142018]">Create promo code</h2>
+                <input required value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Code (e.g. RAMADAN10)" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg uppercase font-mono" />
+                <div className="grid grid-cols-2 gap-3">
+                  <select value={promoType} onChange={(e) => setPromoType(e.target.value as 'percent' | 'fixed')} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg">
+                    <option value="percent">Percent (%)</option>
+                    <option value="fixed">Fixed Naira (₦)</option>
+                  </select>
+                  <input required type="number" min={1} value={promoValue} onChange={(e) => setPromoValue(e.target.value)} placeholder="Value" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+                </div>
+                <input required type="number" min={0} value={promoMin} onChange={(e) => setPromoMin(e.target.value)} placeholder="Minimum order subtotal (₦)" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+                <input value={promoDesc} onChange={(e) => setPromoDesc(e.target.value)} placeholder="Short description" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+                <button type="submit" className="w-full py-2.5 text-sm font-medium text-white bg-[#166534] rounded-lg">Save promo voucher</button>
+              </form>
+            </div>
+          )}
+
           {tab === 'orders' && (
             <div className="mt-8 space-y-4">
               {orders.length === 0 ? (
@@ -447,11 +542,20 @@ export function AdminDashboard({
                       </div>
                       <div className="text-xs text-[#526056] space-y-1 pt-2 border-t border-[#ECEFE9]">
                         {subs.map((s) => (
-                          <div key={s.id} className="flex justify-between">
-                            <span>Sub-order: {s.sellerName} ({s.status})</span>
-                            <span className="font-mono tabular-nums">
-                              Gross {formatNaira(s.grossAmount)} · Fee {formatNaira(s.commissionAmount)} · Net {formatNaira(s.netSellerAmount)}
-                            </span>
+                          <div key={s.id} className="flex flex-wrap justify-between items-center gap-2">
+                            <span>Sub-order: {s.sellerName} ({s.status}{s.pinVerified ? ' · PIN verified' : ''})</span>
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono tabular-nums">
+                                Gross {formatNaira(s.grossAmount)} · Fee {formatNaira(s.commissionAmount)} · Net {formatNaira(s.netSellerAmount)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setChatSub(s)}
+                                className="text-[#166534] font-medium hover:underline"
+                              >
+                                Dispute chat
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -583,6 +687,7 @@ export function AdminDashboard({
                 e.preventDefault();
                 await savePlatformSettings({
                   brandName: formSettings.brandName,
+                  ...(formSettings.logoUrl ? { logoUrl: formSettings.logoUrl.trim() } : {}),
                   tagline: formSettings.tagline,
                   supportEmail: formSettings.supportEmail,
                   supportPhone: formSettings.supportPhone,
@@ -606,6 +711,27 @@ export function AdminDashboard({
                 <div>
                   <label className="block text-xs font-medium text-[#526056] mb-1">Commission percentage (%)</label>
                   <input type="number" min={0} max={50} step={0.5} value={formSettings.commissionRate} onChange={(e) => setFormSettings({ ...formSettings, commissionRate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#526056] mb-1">Brand logo URL</label>
+                <div className="flex items-center gap-3">
+                  {formSettings.logoUrl && (
+                    <span className="w-10 h-10 rounded-lg overflow-hidden bg-[#14532D] border border-[#E4E7E2] shrink-0 block">
+                      <img
+                        src={formSettings.logoUrl}
+                        alt="Brand logo preview"
+                        referrerPolicy="no-referrer"
+                        className={`w-full h-full ${formSettings.logoUrl.includes('foodmarket_logo_') ? 'object-cover scale-[1.24]' : 'object-contain'}`}
+                      />
+                    </span>
+                  )}
+                  <input
+                    value={formSettings.logoUrl || ''}
+                    onChange={(e) => setFormSettings({ ...formSettings, logoUrl: e.target.value })}
+                    placeholder="/src/assets/images/foodmarket_logo_1797931956289.jpg"
+                    className="flex-1 px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -649,6 +775,57 @@ export function AdminDashboard({
             </div>
           )}
         </>
+      )}
+      {chatSub && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex justify-end">
+          <div className="bg-white w-full max-w-md h-full flex flex-col">
+            <div className="px-5 py-4 border-b border-[#E4E7E2] flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[#142018]">Dispute thread · {chatSub.sellerName}</p>
+                <p className="text-xs text-[#526056] font-mono">{chatSub.orderNumber}</p>
+              </div>
+              <button type="button" onClick={() => setChatSub(null)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {chatMessages.length === 0 ? (
+                <p className="text-xs text-[#526056] text-center py-8">No messages yet between buyer and vendor.</p>
+              ) : (
+                chatMessages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`p-3 rounded-xl text-sm max-w-[85%] ${
+                      m.senderRole === 'admin' ? 'ml-auto bg-[#166534] text-white' : 'bg-[#F2F4F0] text-[#142018]'
+                    }`}
+                  >
+                    <p className="text-[11px] opacity-80 mb-0.5">{m.senderName} ({m.senderRole})</p>
+                    <p>{m.body}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!chatBody.trim()) return;
+                await sendOrderMessage({
+                  subOrderId: chatSub.id,
+                  customerId: chatSub.customerId,
+                  sellerId: chatSub.sellerId,
+                  senderId: adminUser.uid,
+                  senderName: 'FoodMarket Support',
+                  senderRole: 'admin',
+                  body: chatBody,
+                });
+                setChatBody('');
+                setChatMessages(await listOrderMessages(chatSub.id));
+              }}
+              className="p-4 border-t border-[#E4E7E2] flex gap-2"
+            >
+              <input value={chatBody} onChange={(e) => setChatBody(e.target.value)} placeholder="Reply as administrator..." className="flex-1 px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+              <button type="submit" className="px-4 py-2 text-sm font-medium text-white bg-[#166534] rounded-lg">Send</button>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import type { AppRoute, Category, Product, SellerProfile } from '../types/marketplace.ts';
 import { ProductCard } from '../components/UiPrimitives.tsx';
@@ -10,6 +10,10 @@ interface ShopPageProps {
   initialCategory?: string;
   initialSearch?: string;
   initialFilter?: string;
+  wishlistIds?: string[];
+  cartQtyMap?: Record<string, number>;
+  onToggleSave?: (productId: string) => void;
+  onUpdateQty?: (productId: string, qty: number) => void;
   onNavigate: (route: AppRoute) => void;
   onAddToCart: (product: Product) => void;
 }
@@ -21,6 +25,10 @@ export function ShopPage({
   initialCategory,
   initialSearch,
   initialFilter,
+  wishlistIds = [],
+  cartQtyMap = {},
+  onToggleSave,
+  onUpdateQty,
   onNavigate,
   onAddToCart,
 }: ShopPageProps) {
@@ -32,6 +40,19 @@ export function ShopPage({
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc' | 'rating'>('popular');
   const [specialOnly, setSpecialOnly] = useState(initialFilter === 'offers');
   const [showFilters, setShowFilters] = useState(false);
+
+  // Sync URL/route filter props when navigating between Shop sub-views.
+  useEffect(() => {
+    setCategoryId(initialCategory || 'all');
+  }, [initialCategory]);
+
+  useEffect(() => {
+    setSearch(initialSearch || '');
+  }, [initialSearch]);
+
+  useEffect(() => {
+    setSpecialOnly(initialFilter === 'offers');
+  }, [initialFilter]);
 
   const locations = useMemo(() => {
     const set = new Set<string>();
@@ -64,6 +85,14 @@ export function ShopPage({
     return [...result].sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0));
   }, [products, search, categoryId, sellerId, location, maxPrice, specialOnly, sortBy]);
 
+  const activeFilterCount =
+    (categoryId !== 'all' ? 1 : 0) +
+    (sellerId !== 'all' ? 1 : 0) +
+    (location !== 'all' ? 1 : 0) +
+    (maxPrice ? 1 : 0) +
+    (specialOnly ? 1 : 0) +
+    (search.trim() ? 1 : 0);
+
   const resetFilters = () => {
     setSearch('');
     setCategoryId('all');
@@ -74,13 +103,20 @@ export function ShopPage({
     setSortBy('popular');
   };
 
+  const quickCategories = categories.slice(0, 6);
+  const selectedCategoryName =
+    categoryId !== 'all' ? categories.find((c) => c.id === categoryId)?.name : undefined;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E4E7E2]">
         <div>
-          <h1 className="font-display text-3xl font-bold text-[#142018]">Shop foodstuff</h1>
+          <h1 className="font-display text-3xl font-bold text-[#142018]">
+            {specialOnly ? 'Special market offers' : selectedCategoryName || 'Shop foodstuff'}
+          </h1>
           <p className="text-sm text-[#526056] mt-1 tabular-nums">
             Showing {filtered.length} {filtered.length === 1 ? 'item' : 'items'} across approved vendors
+            {activeFilterCount > 0 ? ` · ${activeFilterCount} active filter${activeFilterCount > 1 ? 's' : ''}` : ''}
           </p>
         </div>
 
@@ -92,8 +128,19 @@ export function ShopPage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search products..."
-              className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-[#D4DAD0] rounded-lg focus:outline-none focus:border-[#166534]"
+              aria-label="Search products"
+              className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-[#D4DAD0] rounded-lg focus:outline-none focus:border-[#166534]"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B877E] hover:text-[#142018]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
           <button
             type="button"
@@ -101,23 +148,68 @@ export function ShopPage({
             className="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium bg-white border border-[#D4DAD0] rounded-lg text-[#142018] whitespace-nowrap"
           >
             <SlidersHorizontal className="w-4 h-4" />
-            Filters
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
           </button>
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <aside className={`${showFilters ? 'block' : 'hidden'} lg:block lg:col-span-3 space-y-6`}>
+      {/* Quick Category Segmented Tabs */}
+      <div className="mt-5 flex items-center gap-1.5 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => {
+            setCategoryId('all');
+            setSpecialOnly(false);
+          }}
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+            categoryId === 'all' && !specialOnly
+              ? 'bg-[#142018] text-white'
+              : 'bg-white border border-[#E4E7E2] text-[#526056] hover:text-[#142018] hover:border-[#CFD6CB]'
+          }`}
+        >
+          All items
+        </button>
+        <button
+          type="button"
+          onClick={() => setSpecialOnly((prev) => !prev)}
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+            specialOnly
+              ? 'bg-[#EA580C] text-white'
+              : 'bg-white border border-[#E4E7E2] text-[#526056] hover:text-[#142018] hover:border-[#CFD6CB]'
+          }`}
+        >
+          Offers
+        </button>
+        {quickCategories.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            onClick={() => setCategoryId(categoryId === cat.id ? 'all' : cat.id)}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+              categoryId === cat.id
+                ? 'bg-[#166534] text-white'
+                : 'bg-white border border-[#E4E7E2] text-[#526056] hover:text-[#142018] hover:border-[#CFD6CB]'
+            }`}
+          >
+            {cat.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <aside className={`${showFilters ? 'block' : 'hidden'} lg:block lg:col-span-3 lg:sticky lg:top-24`}>
           <div className="bg-white border border-[#E4E7E2] rounded-xl p-5 space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-[#142018]">Filters</h2>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="text-xs font-medium text-[#166534] hover:underline"
-              >
-                Reset
-              </button>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-xs font-medium text-[#166534] hover:underline"
+                >
+                  Reset all
+                </button>
+              )}
             </div>
 
             <div>
@@ -224,6 +316,10 @@ export function ShopPage({
                 <ProductCard
                   key={product.id}
                   product={product}
+                  isSaved={wishlistIds.includes(product.id)}
+                  cartQty={cartQtyMap[product.id] || 0}
+                  onToggleSave={onToggleSave}
+                  onUpdateQty={onUpdateQty}
                   onOpen={(productId) => onNavigate({ page: 'product', productId })}
                   onAddToCart={onAddToCart}
                 />

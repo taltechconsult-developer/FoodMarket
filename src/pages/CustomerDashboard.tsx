@@ -9,44 +9,59 @@ import {
   listCustomerOrders,
   listCustomerSubOrders,
   listOrderMessages,
+  listUserNotifications,
+  markNotificationRead,
   sendOrderMessage,
   updateUserProfile,
 } from '../lib/marketplaceService.ts';
 import type {
+  AppNotification,
   AppRoute,
   Order,
   OrderMessage,
+  Product,
   SavedAddress,
   SellerProfile,
   SubOrder,
   UserProfile,
 } from '../types/marketplace.ts';
-import { KpiMetric, StatusLabel } from '../components/UiPrimitives.tsx';
+import { KpiMetric, ProductCard, StatusLabel } from '../components/UiPrimitives.tsx';
 
 export function CustomerDashboard({
   userProfile,
   existingSeller,
   savedAddresses,
+  products,
+  wishlistIds,
   initialTab,
   onAddressesChanged,
   onProfileUpdated,
+  onAddToCart,
+  onToggleSave,
+  onBuyAgain,
   onSignOut,
   onNavigate,
 }: {
   userProfile: UserProfile;
   existingSeller: SellerProfile | null;
   savedAddresses: SavedAddress[];
-  initialTab?: 'overview' | 'orders' | 'addresses' | 'reviews' | 'profile';
+  products: Product[];
+  wishlistIds: string[];
+  initialTab?: 'overview' | 'orders' | 'saved' | 'addresses' | 'notifications' | 'profile';
   onAddressesChanged: () => Promise<void>;
   onProfileUpdated: (name: string, phone: string) => void;
+  onAddToCart: (product: Product) => void;
+  onToggleSave: (productId: string) => void;
+  onBuyAgain: (items: { productId: string; quantity: number }[]) => void;
   onSignOut: () => Promise<void>;
   onNavigate: (route: AppRoute) => void;
 }) {
-  const [tab, setTab] = useState<'overview' | 'orders' | 'addresses' | 'profile'>(
-    initialTab && initialTab !== 'reviews' ? initialTab : 'overview',
+  const [tab, setTab] = useState<'overview' | 'orders' | 'saved' | 'addresses' | 'notifications' | 'profile'>(
+    initialTab || 'overview',
   );
   const [orders, setOrders] = useState<Order[]>([]);
   const [subOrders, setSubOrders] = useState<SubOrder[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
 
@@ -74,12 +89,14 @@ export function CustomerDashboard({
   const loadOrders = async () => {
     setLoading(true);
     try {
-      const [o, s] = await Promise.all([
+      const [o, s, n] = await Promise.all([
         listCustomerOrders(userProfile.uid),
         listCustomerSubOrders(userProfile.uid),
+        listUserNotifications(userProfile.uid),
       ]);
       setOrders(o);
       setSubOrders(s);
+      setNotifications(n);
     } finally {
       setLoading(false);
     }
@@ -205,7 +222,9 @@ export function CustomerDashboard({
           [
             ['overview', 'Overview'],
             ['orders', `Orders (${orders.length})`],
+            ['saved', `Saved (${wishlistIds.length})`],
             ['addresses', `Addresses (${savedAddresses.length})`],
+            ['notifications', `Alerts (${notifications.filter((n) => !n.read).length})`],
             ['profile', 'Profile'],
           ] as const
         ).map(([id, label]) => (
@@ -344,8 +363,22 @@ export function CustomerDashboard({
                               Package total: {formatNaira(sub.grossAmount)}
                             </p>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
                             <StatusLabel status={sub.status} />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onBuyAgain(
+                                  sub.items.map((it) => ({
+                                    productId: it.productId,
+                                    quantity: it.quantity,
+                                  })),
+                                )
+                              }
+                              className="text-xs font-medium text-[#14532D] hover:underline"
+                            >
+                              Buy again
+                            </button>
                             <button
                               type="button"
                               onClick={() => setChatTarget(sub)}
@@ -363,6 +396,21 @@ export function CustomerDashboard({
                             </button>
                           </div>
                         </div>
+                        {sub.deliveryPin && sub.status !== 'delivered' && (
+                          <div className="mb-3 px-3.5 py-2.5 bg-[#ECFDF3] rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="text-[#14532D]">
+                              Share this drop-off PIN with the rider only after inspecting your foodstuff:
+                            </span>
+                            <span className="font-mono text-sm font-bold text-[#14532D] tracking-widest">
+                              {sub.deliveryPin}
+                            </span>
+                          </div>
+                        )}
+                        {sub.pinVerified && (
+                          <p className="mb-3 text-xs text-[#166534] font-medium">
+                            Delivery verified with buyer PIN.
+                          </p>
+                        )}
                         <ul className="space-y-1 text-xs text-[#3F4D43]">
                           {sub.items.map((item, idx) => (
                             <li key={idx} className="flex justify-between">
@@ -382,6 +430,66 @@ export function CustomerDashboard({
                 </article>
               );
             })
+          )}
+        </div>
+      )}
+
+      {tab === 'saved' && (
+        <div className="mt-8">
+          {wishlistIds.length === 0 ? (
+            <div className="bg-white border border-[#E4E7E2] rounded-xl p-10 text-center">
+              <p className="text-sm text-[#526056] mb-4">Tap the heart icon on any staple to save it for quick monthly restocks.</p>
+              <button type="button" onClick={() => onNavigate({ page: 'shop' })} className="px-4 py-2 text-sm font-medium text-white bg-[#166534] rounded-lg">
+                Explore shop
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {products
+                .filter((p) => wishlistIds.includes(p.id))
+                .map((p) => (
+                  <ProductCard
+                    key={p.id}
+                    product={p}
+                    onOpen={(productId) => onNavigate({ page: 'product', productId })}
+                    onAddToCart={onAddToCart}
+                    isSaved
+                    onToggleSave={onToggleSave}
+                  />
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'notifications' && (
+        <div className="mt-8 space-y-3">
+          {notifications.length === 0 ? (
+            <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">
+              No notifications yet. Order confirmations and delivery updates appear here.
+            </p>
+          ) : (
+            notifications.map((n) => (
+              <div key={n.id} className="bg-white border border-[#E4E7E2] rounded-xl p-5 flex items-start justify-between gap-4">
+                <div>
+                  <p className={`text-sm ${n.read ? 'font-medium text-[#526056]' : 'font-semibold text-[#142018]'}`}>{n.title}</p>
+                  <p className="text-xs text-[#526056] mt-1">{n.body}</p>
+                  <p className="text-[11px] text-[#7B877E] mt-1">{formatDate(n.createdAt)}</p>
+                </div>
+                {!n.read && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await markNotificationRead(n.id);
+                      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+                    }}
+                    className="text-xs font-medium text-[#166534] whitespace-nowrap hover:underline"
+                  >
+                    Mark read
+                  </button>
+                )}
+              </div>
+            ))
           )}
         </div>
       )}

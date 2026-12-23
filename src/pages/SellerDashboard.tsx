@@ -17,6 +17,8 @@ import {
   listSellerProducts,
   listSellerSubOrders,
   listSellerTransactions,
+  listUserNotifications,
+  markNotificationRead,
   requestSellerPayout,
   sendOrderMessage,
   updateSellerProduct,
@@ -24,6 +26,7 @@ import {
   updateSellerSubOrderStatus,
 } from '../lib/marketplaceService.ts';
 import type {
+  AppNotification,
   AppRoute,
   Category,
   OrderMessage,
@@ -39,11 +42,21 @@ import type {
 import { KpiMetric, StatusLabel } from '../components/UiPrimitives.tsx';
 
 const PRESET_IMAGES = [
-  { label: 'Ofada & Rice', url: IMAGES.rice },
-  { label: 'Garri & Beans', url: IMAGES.garriBeans },
-  { label: 'Palm & Groundnut Oil', url: IMAGES.oils },
-  { label: 'Crayfish & Spices', url: IMAGES.seafoodSpices },
-  { label: 'Yam & Produce', url: IMAGES.yamProduce },
+  { label: 'Ofada Rice', url: IMAGES.rice },
+  { label: 'Foreign Rice', url: IMAGES.foreignRice },
+  { label: 'Local Rice', url: IMAGES.localRice },
+  { label: 'Garri Ijebu', url: IMAGES.garriBeans },
+  { label: 'Honey Beans', url: IMAGES.honeyBeans },
+  { label: 'White Beans', url: IMAGES.whiteBeans },
+  { label: 'Red Palm Oil', url: IMAGES.oils },
+  { label: 'Groundnut Oil', url: IMAGES.groundnutOil },
+  { label: 'Egusi Seeds', url: IMAGES.egusiSeeds },
+  { label: 'Smoked Crayfish', url: IMAGES.seafoodSpices },
+  { label: 'Dried Mangala Fish', url: IMAGES.driedFish },
+  { label: 'Yam Flour (Elubo)', url: IMAGES.yamFlour },
+  { label: 'Semovita', url: IMAGES.semovitaFlour },
+  { label: 'Cassava Flour (Lafun)', url: IMAGES.cassavaFlour },
+  { label: 'Puna Yam Tuber', url: IMAGES.yamProduce },
 ];
 
 export function SellerDashboard({
@@ -63,11 +76,13 @@ export function SellerDashboard({
   onSellerUpdated: () => Promise<void>;
   onNavigate: (route: AppRoute) => void;
 }) {
-  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'financials' | 'payouts' | 'settings'>('overview');
+  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'financials' | 'payouts' | 'notifications' | 'settings'>('overview');
   const [products, setProducts] = useState<Product[]>([]);
   const [subOrders, setSubOrders] = useState<SubOrder[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
 
   // Product modal
@@ -81,6 +96,8 @@ export function SellerDashboard({
   const [pUnit, setPUnit] = useState(PRODUCT_UNITS[2]);
   const [pMinQty, setPMinQty] = useState('1');
   const [pStock, setPStock] = useState('20');
+  const [pBulkQty, setPBulkQty] = useState('');
+  const [pBulkPrice, setPBulkPrice] = useState('');
   const [pLocation, setPLocation] = useState(seller ? `${seller.city}, ${seller.state}` : 'Ikeja, Lagos');
   const [pImage, setPImage] = useState<string>(IMAGES.rice);
 
@@ -102,16 +119,18 @@ export function SellerDashboard({
 
   const loadAll = async () => {
     if (!seller) return;
-    const [p, s, t, py] = await Promise.all([
+    const [p, s, t, py, n] = await Promise.all([
       listSellerProducts(seller.ownerId),
       listSellerSubOrders(seller.ownerId),
       listSellerTransactions(seller.ownerId),
       listSellerPayouts(seller.ownerId),
+      listUserNotifications(seller.ownerId),
     ]);
     setProducts(p);
     setSubOrders(s);
     setTransactions(t);
     setPayouts(py);
+    setNotifications(n);
   };
 
   useEffect(() => {
@@ -160,6 +179,8 @@ export function SellerDashboard({
     setPUnit('5kg');
     setPMinQty('1');
     setPStock('25');
+    setPBulkQty('');
+    setPBulkPrice('');
     setPLocation(`${seller.city}, ${seller.state}`);
     setPImage(IMAGES.rice);
     setShowProdForm(true);
@@ -175,6 +196,8 @@ export function SellerDashboard({
     setPUnit(prod.unit);
     setPMinQty(String(prod.minOrderQty));
     setPStock(String(prod.stock));
+    setPBulkQty(prod.bulkMinQty ? String(prod.bulkMinQty) : '');
+    setPBulkPrice(prod.bulkPrice ? String(prod.bulkPrice) : '');
     setPLocation(prod.location);
     setPImage(prod.imageUrl);
     setShowProdForm(true);
@@ -193,6 +216,8 @@ export function SellerDashboard({
       unit: pUnit,
       minOrderQty: Number(pMinQty) || 1,
       stock: Number(pStock) || 0,
+      bulkMinQty: pBulkQty ? Number(pBulkQty) : undefined,
+      bulkPrice: pBulkPrice ? Number(pBulkPrice) : undefined,
       imageUrl: pImage,
       location: pLocation,
     };
@@ -271,6 +296,7 @@ export function SellerDashboard({
             ['orders', `Orders (${subOrders.length})`],
             ['financials', 'Commission & Ledger'],
             ['payouts', 'Payouts'],
+            ['notifications', `Alerts (${notifications.filter((n) => !n.read).length})`],
             ['settings', 'Store settings'],
           ] as const
         ).map(([id, label]) => (
@@ -309,6 +335,19 @@ export function SellerDashboard({
             <KpiMetric label="Delivered orders" value={String(subOrders.filter((s) => s.status === 'delivered').length)} />
             <KpiMetric label="Active listings" value={String(products.filter((p) => p.status === 'approved').length)} />
           </div>
+
+          {products.some((p) => p.stock <= 10) && (
+            <div className="bg-[#FFF4ED] border border-[#FED7AA] rounded-xl p-5">
+              <p className="text-sm font-semibold text-[#9A3412] mb-1">Low-stock alert</p>
+              <p className="text-xs text-[#9A3412]">
+                Restock soon:{' '}
+                {products
+                  .filter((p) => p.stock <= 10)
+                  .map((p) => `${p.name} (${p.stock} left)`)
+                  .join(' · ')}
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -413,13 +452,15 @@ export function SellerDashboard({
                     </button>
                     {!['delivered', 'cancelled', 'refunded'].includes(sub.status) && (
                       <>
-                        {(['accepted', 'preparing', 'ready', 'dispatched', 'delivered'] as const).map((next) => (
+                        {(['accepted', 'preparing', 'ready', 'dispatched'] as const).map((next) => (
                           <button
                             key={next}
                             type="button"
                             onClick={async () => {
                               await updateSellerSubOrderStatus(sub.id, next, {
                                 deliveryNote: `Updated to ${next} by ${seller.businessName}.`,
+                                customerId: sub.customerId,
+                                orderNumber: sub.orderNumber,
                               });
                               setFeedback(`Order ${sub.orderNumber} marked ${next}.`);
                               await loadAll();
@@ -433,6 +474,38 @@ export function SellerDashboard({
                             {next}
                           </button>
                         ))}
+                        {sub.deliveryPin && (
+                          <div className="inline-flex items-center gap-1.5">
+                            <input
+                              maxLength={4}
+                              placeholder="Buyer PIN"
+                              value={pinInputs[sub.id] || ''}
+                              onChange={(e) => setPinInputs((prev) => ({ ...prev, [sub.id]: e.target.value }))}
+                              className="w-24 px-2 py-1 text-xs font-mono border border-[#D4DAD0] rounded-md"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const entered = (pinInputs[sub.id] || '').trim();
+                                if (entered !== sub.deliveryPin) {
+                                  setFeedback('Incorrect 4-digit buyer delivery PIN.');
+                                  return;
+                                }
+                                await updateSellerSubOrderStatus(sub.id, 'delivered', {
+                                  deliveryNote: `Delivered & PIN verified by ${seller.businessName}.`,
+                                  pinVerified: true,
+                                  customerId: sub.customerId,
+                                  orderNumber: sub.orderNumber,
+                                });
+                                setFeedback(`Order ${sub.orderNumber} verified delivered.`);
+                                await loadAll();
+                              }}
+                              className="px-2.5 py-1.5 text-xs font-medium text-white bg-[#166534] rounded-md"
+                            >
+                              Verify PIN
+                            </button>
+                          </div>
+                        )}
                         <button
                           type="button"
                           onClick={async () => {
@@ -574,6 +647,37 @@ export function SellerDashboard({
         </div>
       )}
 
+      {tab === 'notifications' && (
+        <div className="mt-8 space-y-3">
+          {notifications.length === 0 ? (
+            <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">
+              No seller alerts yet. Verified paid orders and payouts appear here.
+            </p>
+          ) : (
+            notifications.map((n) => (
+              <div key={n.id} className="bg-white border border-[#E4E7E2] rounded-xl p-5 flex items-start justify-between gap-4">
+                <div>
+                  <p className={`text-sm ${n.read ? 'font-medium text-[#526056]' : 'font-semibold text-[#142018]'}`}>{n.title}</p>
+                  <p className="text-xs text-[#526056] mt-1">{n.body}</p>
+                </div>
+                {!n.read && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await markNotificationRead(n.id);
+                      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+                    }}
+                    className="text-xs font-medium text-[#166534] whitespace-nowrap hover:underline"
+                  >
+                    Mark read
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       {tab === 'settings' && (
         <form onSubmit={handleSaveStore} className="mt-8 max-w-2xl bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-4">
           <h2 className="font-display text-lg font-semibold text-[#142018]">Store settings</h2>
@@ -610,7 +714,12 @@ export function SellerDashboard({
               <button type="button" onClick={() => setShowProdForm(false)}><X className="w-5 h-5" /></button>
             </div>
             <input required value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Product name (e.g. Stone-Free Ofada Rice)" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
-            <textarea required rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Product quality, origin, and packaging details" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+            <div>
+              <label className="block text-xs font-medium text-[#526056] mb-1">
+                Product description & contents
+              </label>
+              <textarea required rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Describe what this product contains, ingredients, exact weight, origin, and packaging details" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <select value={pCat} onChange={(e) => setPCat(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg">
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -624,6 +733,10 @@ export function SellerDashboard({
               <input type="number" min={0} value={pCompare} onChange={(e) => setPCompare(e.target.value)} placeholder="Old price" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
               <input required type="number" min={0} value={pStock} onChange={(e) => setPStock(e.target.value)} placeholder="Stock" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
               <input required type="number" min={1} value={pMinQty} onChange={(e) => setPMinQty(e.target.value)} placeholder="Min qty" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <input type="number" min={2} value={pBulkQty} onChange={(e) => setPBulkQty(e.target.value)} placeholder="Bulk min qty (e.g. 5)" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
+              <input type="number" min={1} value={pBulkPrice} onChange={(e) => setPBulkPrice(e.target.value)} placeholder="Bulk unit price (₦)" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
             </div>
             <input required value={pLocation} onChange={(e) => setPLocation(e.target.value)} placeholder="Location (e.g. Ikeja, Lagos)" className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
             <div>

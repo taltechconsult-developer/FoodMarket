@@ -104,6 +104,8 @@
         "unit": { "type": "string", "maxLength": 40 },
         "minOrderQty": { "type": "integer" },
         "stock": { "type": "integer" },
+        "bulkMinQty": { "type": "integer" },
+        "bulkPrice": { "type": "number" },
         "imageUrl": { "type": "string", "maxLength": 500 },
         "location": { "type": "string", "maxLength": 80 },
         "featured": { "type": "boolean" },
@@ -135,6 +137,9 @@
         "deliveryInstructions": { "type": "string", "maxLength": 400 },
         "subtotal": { "type": "number" },
         "deliveryFee": { "type": "number" },
+        "deliveryZone": { "type": "string", "maxLength": 80 },
+        "promoCode": { "type": "string", "maxLength": 40 },
+        "discountAmount": { "type": "number" },
         "total": { "type": "number" },
         "commissionRate": { "type": "number" },
         "commissionTotal": { "type": "number" },
@@ -172,6 +177,8 @@
         "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "preparing", "ready", "dispatched", "delivered", "cancelled", "refunded"] },
         "rejectionReason": { "type": "string", "maxLength": 300 },
         "deliveryNote": { "type": "string", "maxLength": 300 },
+        "deliveryPin": { "type": "string", "maxLength": 8 },
+        "pinVerified": { "type": "boolean" },
         "commissionRecorded": { "type": "boolean" },
         "isDemo": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -303,6 +310,34 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorId", "actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Administrator-managed discount voucher code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 40 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "value": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountType", "value", "minOrderAmount", "active"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Per-user in-app order and account notification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 400 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -320,6 +355,8 @@
     "/reviews/{reviewId}": { "schema": { "$ref": "#/entities/Review" }, "description": "Verified product reviews" },
     "/messages/{messageId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Order-scoped chat messages" },
     "/settings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSettings" }, "description": "Global platform configuration" },
-    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Admin and financial audit logs" }
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Admin and financial audit logs" },
+    "/promoCodes/{promoId}": { "schema": { "$ref": "#/entities/PromoCode" }, "description": "Discount voucher codes" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User in-app notifications" }
   }
 }

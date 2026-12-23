@@ -1,4 +1,6 @@
 import React from 'react';
+import { Phone } from 'lucide-react';
+import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, isSafeUrl } from '../lib/constants.ts';
 import type { AppRoute, PlatformSettings } from '../types/marketplace.ts';
 
 interface FooterProps {
@@ -8,44 +10,71 @@ interface FooterProps {
 
 export function Footer({ settings, onNavigate }: FooterProps) {
   return (
-    <footer className="bg-white border-t border-[#E4E7E2] mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10">
-          <div className="md:col-span-1">
-            <p className="font-display text-lg font-bold text-[#14532D] mb-3">
-              {settings.brandName}
-            </p>
-            <p className="text-sm text-[#526056] leading-relaxed mb-4">
+    <footer className="bg-[#142018] text-white/90 mt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+          <div className="lg:col-span-1">
+            <div className="inline-flex items-center gap-2.5 mb-3">
+              {settings.logoUrl && isSafeUrl(settings.logoUrl) && (
+                <span className="w-8 h-8 rounded-lg overflow-hidden bg-[#14532D] border border-white/15 shrink-0 block">
+                  <img
+                    src={settings.logoUrl}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-full ${settings.logoUrl.includes('foodmarket_logo_') ? 'object-cover scale-[1.24]' : 'object-contain'}`}
+                  />
+                </span>
+              )}
+              <p className="font-display text-xl font-bold tracking-tight text-white">
+                {settings.brandName}
+              </p>
+            </div>
+            <p className="text-sm text-white/70 leading-relaxed mb-5 max-w-xs">
               {settings.tagline}
             </p>
-            <p className="text-xs text-[#6B776F]">
-              {settings.supportEmail}
-            </p>
-            <p className="text-xs text-[#6B776F] mt-1 tabular-nums">
-              {settings.supportPhone}
-            </p>
+            <div className="space-y-1.5 text-xs text-white/70">
+              <p>{settings.supportEmail}</p>
+              <p className="text-[11px] uppercase tracking-wider text-white/50 pt-2">Order by phone</p>
+              <div className="flex flex-col gap-1">
+                <a
+                  href={`tel:${ORDER_PHONE_PRIMARY}`}
+                  className="inline-flex items-center gap-1.5 font-mono text-sm text-white hover:text-[#86EFAC] transition-colors tabular-nums w-fit"
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  {ORDER_PHONE_PRIMARY}
+                </a>
+                <a
+                  href={`tel:${ORDER_PHONE_SECONDARY}`}
+                  className="inline-flex items-center gap-1.5 font-mono text-sm text-white hover:text-[#86EFAC] transition-colors tabular-nums w-fit"
+                >
+                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                  {ORDER_PHONE_SECONDARY}
+                </a>
+              </div>
+            </div>
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[#142018] mb-3">Marketplace</p>
-            <ul className="space-y-2 text-sm text-[#526056]">
+            <p className="text-sm font-semibold text-white tracking-[0.01em] mb-4">Marketplace</p>
+            <ul className="space-y-2.5 text-sm text-white/70">
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'shop' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'shop' })} className="hover:text-white transition-colors">
                   Shop all foodstuff
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'categories' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'categories' })} className="hover:text-white transition-colors">
                   Browse categories
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'shop', filter: 'offers' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'shop', filter: 'offers' })} className="hover:text-white transition-colors">
                   Special offers
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'seller-register' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'seller-register' })} className="hover:text-white transition-colors">
                   Become a seller
                 </button>
               </li>
@@ -53,25 +82,25 @@ export function Footer({ settings, onNavigate }: FooterProps) {
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[#142018] mb-3">Customer Care</p>
-            <ul className="space-y-2 text-sm text-[#526056]">
+            <p className="text-sm font-semibold text-white tracking-[0.01em] mb-4">Customer Care</p>
+            <ul className="space-y-2.5 text-sm text-white/70">
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'customer-dashboard', tab: 'orders' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'customer-dashboard', tab: 'orders' })} className="hover:text-white transition-colors">
                   Track my orders
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'about' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'about' })} className="hover:text-white transition-colors">
                   About us
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'contact' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'contact' })} className="hover:text-white transition-colors">
                   Contact us
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'faq' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'faq' })} className="hover:text-white transition-colors">
                   FAQ
                 </button>
               </li>
@@ -79,20 +108,20 @@ export function Footer({ settings, onNavigate }: FooterProps) {
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[#142018] mb-3">Policies</p>
-            <ul className="space-y-2 text-sm text-[#526056]">
+            <p className="text-sm font-semibold text-white tracking-[0.01em] mb-4">Policies</p>
+            <ul className="space-y-2.5 text-sm text-white/70">
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'terms' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'terms' })} className="hover:text-white transition-colors">
                   Terms and conditions
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'privacy' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'privacy' })} className="hover:text-white transition-colors">
                   Privacy policy
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'refund-policy' })} className="hover:text-[#166534] transition-colors">
+                <button type="button" onClick={() => onNavigate({ page: 'info', slug: 'refund-policy' })} className="hover:text-white transition-colors">
                   Refund policy
                 </button>
               </li>
@@ -100,9 +129,9 @@ export function Footer({ settings, onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-[#ECEFE9] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#6B776F]">
+        <div className="mt-14 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-white/55">
           <p>© {new Date().getFullYear()} {settings.brandName}. Lagos, Nigeria.</p>
-          <p>Prices shown in Nigerian Naira (₦). Payments secured with Paystack.</p>
+          <p>Prices shown in Nigerian Naira (₦) · Payments secured with Paystack.</p>
         </div>
       </div>
     </footer>

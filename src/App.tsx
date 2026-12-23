@@ -1,11 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { ADMIN_EMAIL, auth, logOut, signInWithGoogle } from './lib/firebase.ts';
+import { X } from 'lucide-react';
+import {
+  ADMIN_EMAIL,
+  auth,
+  logOut,
+  refreshCurrentUser,
+  resendVerificationEmail,
+  sendPasswordReset,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from './lib/firebase.ts';
 import {
   DEFAULT_PLATFORM_SETTINGS,
   DEMO_PRODUCTS,
+  DEMO_PROMO_CODES,
   DEMO_SELLERS,
   INITIAL_CATEGORIES,
+  ORDER_PHONE_PRIMARY,
+  ORDER_PHONE_SECONDARY,
+  formatNaira,
 } from './lib/constants.ts';
 import {
   fetchPlatformSettings,
@@ -14,6 +29,7 @@ import {
   listApprovedSellers,
   listCategories,
   listCustomerOrders,
+  listPromoCodes,
   listUserAddresses,
   syncUserProfile,
 } from './lib/marketplaceService.ts';
@@ -23,6 +39,7 @@ import type {
   Category,
   PlatformSettings,
   Product,
+  PromoCode,
   SavedAddress,
   SellerPrivate,
   SellerProfile,
@@ -30,18 +47,21 @@ import type {
 } from './types/marketplace.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { Navbar } from './components/Navbar.tsx';
+import { CartDrawer } from './components/CartDrawer.tsx';
 import { Footer } from './components/Footer.tsx';
+import { SupportChatWidget } from './components/SupportChatWidget.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { ShopPage } from './pages/ShopPage.tsx';
 import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
 import { CategoriesPage, InfoPage, VendorStorePage } from './pages/InfoAndVendorPages.tsx';
 import { CartPage, CheckoutPage } from './pages/CartAndCheckoutPages.tsx';
-import { AuthPage, SellerRegisterPage } from './pages/AuthAndSellerRegisterPages.tsx';
+import { AuthPage, SellerRegisterPage, type UnverifiedAuthUser } from './pages/AuthAndSellerRegisterPages.tsx';
 import { CustomerDashboard } from './pages/CustomerDashboard.tsx';
 import { SellerDashboard } from './pages/SellerDashboard.tsx';
 import { AdminDashboard } from './pages/AdminDashboard.tsx';
 
 const CART_STORAGE_KEY = 'foodmarket_cart_v1';
+const WISHLIST_STORAGE_KEY = 'foodmarket_wishlist_v1';
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>({ page: 'home' });
@@ -49,9 +69,19 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
   const [sellers, setSellers] = useState<SellerProfile[]>(DEMO_SELLERS);
+  const [promoCodes, setPromoCodes] = useState<PromoCode[]>(DEMO_PROMO_CODES);
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [unverifiedUser, setUnverifiedUser] = useState<UnverifiedAuthUser | null>(null);
   const [mySeller, setMySeller] = useState<SellerProfile | null>(null);
   const [mySellerPrivate, setMySellerPrivate] = useState<SellerPrivate | null>(null);
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
@@ -65,7 +95,17 @@ export default function App() {
       return [];
     }
   });
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const cartQtyMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of cart) {
+      map[item.product.id] = item.quantity;
+    }
+    return map;
+  }, [cart]);
 
   useEffect(() => {
     try {
@@ -75,6 +115,14 @@ export default function App() {
     }
   }, [cart]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [wishlistIds]);
+
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
@@ -83,16 +131,18 @@ export default function App() {
   };
 
   const refreshCatalog = async () => {
-    const [s, c, p, sel] = await Promise.all([
+    const [s, c, p, sel, pr] = await Promise.all([
       fetchPlatformSettings(),
       listCategories(),
       listApprovedProducts(),
       listApprovedSellers(),
+      listPromoCodes(),
     ]);
     setSettings(s);
     setCategories(c);
     setProducts(p);
     setSellers(sel);
+    setPromoCodes(pr);
   };
 
   useEffect(() => {
@@ -115,6 +165,7 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
         setUserProfile(null);
+        setUnverifiedUser(null);
         setMySeller(null);
         setMySellerPrivate(null);
         setSavedAddresses([]);
@@ -122,8 +173,22 @@ export default function App() {
         setAuthReady(true);
         return;
       }
+      if (!fbUser.emailVerified) {
+        setUserProfile(null);
+        setUnverifiedUser({
+          email: fbUser.email || '',
+          displayName: fbUser.displayName || '',
+        });
+        setMySeller(null);
+        setMySellerPrivate(null);
+        setSavedAddresses([]);
+        setCustomerOrderIds([]);
+        setAuthReady(true);
+        return;
+      }
+      setUnverifiedUser(null);
       const isAdminEmail =
-        fbUser.emailVerified && fbUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        fbUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
       try {
         const profile = await syncUserProfile({
           uid: fbUser.uid,
@@ -177,12 +242,82 @@ export default function App() {
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
   };
 
+  const handleToggleSave = (productId: string) => {
+    setWishlistIds((prev) => {
+      const exists = prev.includes(productId);
+      showToast(exists ? 'Removed from saved items.' : 'Saved to your pantry list.');
+      return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+    });
+  };
+
+  const handleAddBundle = (bundleProductIds: string[], title: string) => {
+    const matched = bundleProductIds
+      .map((id) => products.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p && p.stock > 0));
+    if (matched.length === 0) return;
+    matched.forEach((p) => handleAddToCart(p, 1));
+    showToast(`Added ${title} (${matched.length} items) to cart.`);
+  };
+
+  const handleBuyAgain = (items: { productId: string; quantity: number }[]) => {
+    let added = 0;
+    items.forEach(({ productId, quantity }) => {
+      const prod = products.find((p) => p.id === productId);
+      if (prod && prod.stock > 0) {
+        handleAddToCart(prod, quantity);
+        added += 1;
+      }
+    });
+    if (added > 0) {
+      navigate({ page: 'cart' });
+    } else {
+      showToast('Those items are currently out of stock.');
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     await signInWithGoogle();
   };
 
+  const handleEmailSignIn = async (email: string, password: string) => {
+    await signInWithEmail(email, password);
+  };
+
+  const handleEmailSignUp = async (fullName: string, email: string, password: string) => {
+    await signUpWithEmail(fullName, email, password);
+    setUnverifiedUser({ email: email.trim(), displayName: fullName.trim() });
+    showToast('Account created! Check your email to verify.');
+  };
+
+  const handlePasswordReset = async (email: string) => {
+    await sendPasswordReset(email);
+  };
+
+  const handleResendVerification = async () => {
+    await resendVerificationEmail();
+  };
+
+  const handleRefreshVerification = async (): Promise<boolean> => {
+    const verified = await refreshCurrentUser();
+    if (!verified || !auth.currentUser) return false;
+    const fbUser = auth.currentUser;
+    setUnverifiedUser(null);
+    const isAdminEmail = fbUser.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    const profile = await syncUserProfile({
+      uid: fbUser.uid,
+      displayName: fbUser.displayName,
+      email: fbUser.email,
+      isAdminEmail,
+    });
+    setUserProfile(isAdminEmail ? { ...profile, role: 'admin' } : profile);
+    await loadUserExtras(fbUser.uid);
+    showToast('Email verified! Welcome to FoodMarket.');
+    return true;
+  };
+
   const handleSignOut = async () => {
     await logOut();
+    setUnverifiedUser(null);
     navigate({ page: 'home' });
     showToast('Signed out.');
   };
@@ -198,8 +333,13 @@ export default function App() {
             categories={categories}
             products={products}
             sellers={sellers}
+            wishlistIds={wishlistIds}
+            cartQtyMap={cartQtyMap}
             onNavigate={navigate}
             onAddToCart={(p) => handleAddToCart(p, 1)}
+            onUpdateQty={handleUpdateCartQty}
+            onToggleSave={handleToggleSave}
+            onAddBundle={handleAddBundle}
           />
         );
       case 'shop':
@@ -211,6 +351,10 @@ export default function App() {
             initialCategory={route.category}
             initialSearch={route.search}
             initialFilter={route.filter}
+            wishlistIds={wishlistIds}
+            cartQtyMap={cartQtyMap}
+            onToggleSave={handleToggleSave}
+            onUpdateQty={handleUpdateCartQty}
             onNavigate={navigate}
             onAddToCart={(p) => handleAddToCart(p, 1)}
           />
@@ -238,11 +382,17 @@ export default function App() {
         return (
           <ProductDetailPage
             product={product}
+            allProducts={products}
             seller={sellers.find((s) => s.id === product.sellerId)}
             userProfile={userProfile}
             customerOrderIds={customerOrderIds}
+            wishlistIds={wishlistIds}
+            cartQtyMap={cartQtyMap}
+            isSaved={wishlistIds.includes(product.id)}
+            onToggleSave={handleToggleSave}
             onNavigate={navigate}
             onAddToCart={handleAddToCart}
+            onUpdateQty={handleUpdateCartQty}
           />
         );
       }
@@ -262,6 +412,10 @@ export default function App() {
           <VendorStorePage
             seller={seller}
             products={products.filter((p) => p.sellerId === seller.id)}
+            wishlistIds={wishlistIds}
+            cartQtyMap={cartQtyMap}
+            onToggleSave={handleToggleSave}
+            onUpdateQty={handleUpdateCartQty}
             onNavigate={navigate}
             onAddToCart={(p) => handleAddToCart(p, 1)}
           />
@@ -284,6 +438,7 @@ export default function App() {
             cart={cart}
             sellers={sellers}
             settings={settings}
+            promoCodes={promoCodes}
             userProfile={userProfile}
             savedAddresses={savedAddresses}
             onOrderCreated={() => {
@@ -298,7 +453,14 @@ export default function App() {
           <AuthPage
             brandName={settings.brandName}
             userProfile={userProfile}
+            unverifiedUser={unverifiedUser}
             onGoogleSignIn={handleGoogleSignIn}
+            onEmailSignIn={handleEmailSignIn}
+            onEmailSignUp={handleEmailSignUp}
+            onPasswordReset={handlePasswordReset}
+            onResendVerification={handleResendVerification}
+            onRefreshVerification={handleRefreshVerification}
+            onSignOut={handleSignOut}
             onNavigate={navigate}
           />
         );
@@ -309,7 +471,6 @@ export default function App() {
             userProfile={userProfile}
             existingSeller={mySeller}
             commissionRate={settings.commissionRate}
-            onGoogleSignIn={handleGoogleSignIn}
             onRegistered={async () => {
               if (userProfile) await loadUserExtras(userProfile.uid);
             }}
@@ -323,7 +484,14 @@ export default function App() {
             <AuthPage
               brandName={settings.brandName}
               userProfile={null}
+              unverifiedUser={unverifiedUser}
               onGoogleSignIn={handleGoogleSignIn}
+              onEmailSignIn={handleEmailSignIn}
+              onEmailSignUp={handleEmailSignUp}
+              onPasswordReset={handlePasswordReset}
+              onResendVerification={handleResendVerification}
+              onRefreshVerification={handleRefreshVerification}
+              onSignOut={handleSignOut}
               onNavigate={navigate}
             />
           );
@@ -333,6 +501,8 @@ export default function App() {
             userProfile={userProfile}
             existingSeller={mySeller}
             savedAddresses={savedAddresses}
+            products={products}
+            wishlistIds={wishlistIds}
             initialTab={route.tab}
             onAddressesChanged={async () => {
               await loadUserExtras(userProfile.uid);
@@ -340,6 +510,9 @@ export default function App() {
             onProfileUpdated={(fullName, phone) => {
               setUserProfile((prev) => (prev ? { ...prev, fullName, phone } : prev));
             }}
+            onAddToCart={(p) => handleAddToCart(p, 1)}
+            onToggleSave={handleToggleSave}
+            onBuyAgain={handleBuyAgain}
             onSignOut={handleSignOut}
             onNavigate={navigate}
           />
@@ -351,7 +524,14 @@ export default function App() {
             <AuthPage
               brandName={settings.brandName}
               userProfile={null}
+              unverifiedUser={unverifiedUser}
               onGoogleSignIn={handleGoogleSignIn}
+              onEmailSignIn={handleEmailSignIn}
+              onEmailSignUp={handleEmailSignUp}
+              onPasswordReset={handlePasswordReset}
+              onResendVerification={handleResendVerification}
+              onRefreshVerification={handleRefreshVerification}
+              onSignOut={handleSignOut}
               onNavigate={navigate}
             />
           );
@@ -391,6 +571,7 @@ export default function App() {
         }
         return (
           <AdminDashboard
+            adminUser={userProfile}
             settings={settings}
             onSettingsUpdated={setSettings}
             onCatalogUpdated={refreshCatalog}
@@ -404,24 +585,109 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-[#F8F9F7] text-[#142018]">
+        {!bannerDismissed && (
+          <div className="bg-[#14532D] text-white/95 text-xs">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4">
+              <p className="truncate">
+                Free Lagos delivery over{' '}
+                <strong className="font-mono font-medium">{formatNaira(settings.freeDeliveryThreshold)}</strong>
+                <span className="hidden md:inline">
+                  {' '}· Order lines:{' '}
+                  <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="font-mono font-medium underline underline-offset-2 hover:text-[#86EFAC]">
+                    {ORDER_PHONE_PRIMARY}
+                  </a>
+                  {' · '}
+                  <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono font-medium underline underline-offset-2 hover:text-[#86EFAC]">
+                    {ORDER_PHONE_SECONDARY}
+                  </a>
+                </span>
+                <span className="hidden lg:inline"> · Code <strong className="font-mono font-medium">WELCOME5</strong></span>
+              </p>
+              <button
+                type="button"
+                aria-label="Dismiss announcement"
+                onClick={() => setBannerDismissed(true)}
+                className="p-1 text-white/75 hover:text-white shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         <Navbar
           brandName={settings.brandName}
+          logoUrl={settings.logoUrl}
           route={route}
           cartCount={cartCount}
           userProfile={userProfile}
           onNavigate={navigate}
+          onOpenCart={() => setCartDrawerOpen(true)}
         />
 
-        <main className="flex-1">{renderPage()}</main>
+        {unverifiedUser && route.page !== 'auth' && route.page !== 'customer-dashboard' && route.page !== 'seller-dashboard' && (
+          <div className="bg-[#FFFBEB] border-b border-[#FDE68A] text-[#92400E] text-xs">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2">
+              <p>
+                Please verify <strong className="font-semibold">{unverifiedUser.email}</strong> to activate your account and place orders.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate({ page: 'auth' })}
+                className="font-semibold underline underline-offset-2 hover:text-[#78350F]"
+              >
+                Verify email
+              </button>
+            </div>
+          </div>
+        )}
+
+        <main className="flex-1">
+          <div
+            key={`${route.page}-${'category' in route ? route.category || '' : ''}-${'productId' in route ? route.productId : ''}-${'sellerId' in route ? route.sellerId : ''}-${'slug' in route ? route.slug : ''}`}
+            className="animate-fm-page-enter"
+          >
+            {renderPage()}
+          </div>
+        </main>
 
         <Footer settings={settings} onNavigate={navigate} />
+
+        <CartDrawer
+          open={cartDrawerOpen}
+          cart={cart}
+          sellers={sellers}
+          settings={settings}
+          onClose={() => setCartDrawerOpen(false)}
+          onUpdateQty={handleUpdateCartQty}
+          onRemove={handleRemoveFromCart}
+          onNavigate={navigate}
+        />
+
+        <SupportChatWidget
+          settings={settings}
+          products={products}
+          promoCodes={promoCodes}
+        />
 
         {toast && (
           <div
             role="status"
-            className="fixed bottom-6 right-6 z-50 px-5 py-3 text-sm font-medium text-white bg-[#14532D] rounded-xl shadow-lg"
+            className="fixed bottom-20 lg:bottom-6 left-4 right-4 sm:right-auto sm:left-6 sm:max-w-sm z-50 px-5 py-3 text-sm font-medium text-white bg-[#142018] rounded-xl shadow-lg animate-fm-toast-in flex items-center justify-between gap-4"
           >
-            {toast}
+            <span>{toast}</span>
+            {toast.startsWith('Added ') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setToast(null);
+                  setCartDrawerOpen(true);
+                }}
+                className="text-xs font-semibold text-[#86EFAC] hover:text-white whitespace-nowrap shrink-0"
+              >
+                View cart
+              </button>
+            )}
           </div>
         )}
       </div>

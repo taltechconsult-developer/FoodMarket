@@ -1,8 +1,8 @@
 import React from 'react';
-import { ArrowRight, MapPin, Star } from 'lucide-react';
-import { formatNaira } from '../lib/constants.ts';
+import { ArrowRight, MapPin, Phone, Star } from 'lucide-react';
+import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, formatNaira } from '../lib/constants.ts';
 import type { AppRoute, Category, PlatformSettings, Product, SellerProfile } from '../types/marketplace.ts';
-import { ProductCard, SafeImage } from '../components/UiPrimitives.tsx';
+import { ProductCard } from '../components/UiPrimitives.tsx';
 
 export function CategoriesPage({
   categories,
@@ -21,36 +21,31 @@ export function CategoriesPage({
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {categories.map((cat) => {
+        {categories.map((cat, idx) => {
           const count = products.filter((p) => p.categoryId === cat.id).length;
           return (
             <button
               key={cat.id}
               type="button"
               onClick={() => onNavigate({ page: 'shop', category: cat.id })}
-              className="group bg-white border border-[#E4E7E2] rounded-xl overflow-hidden text-left hover:border-[#CFD6CB] transition-colors flex flex-col"
+              className="group bg-white border border-[#E4E7E2] rounded-xl p-6 text-left hover:border-[#166534] hover:shadow-[var(--shadow-card)] transition-all flex flex-col"
             >
-              <div className="aspect-[16/9] w-full overflow-hidden bg-[#F1F3EF]">
-                <SafeImage
-                  src={cat.imageUrl}
-                  alt={cat.name}
-                  fallbackTitle={cat.name}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-5 flex-1 flex flex-col">
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <h2 className="font-display text-lg font-semibold text-[#142018] group-hover:text-[#166534]">
-                    {cat.name}
-                  </h2>
-                  <span className="text-xs text-[#6B776F] tabular-nums">{count} items</span>
-                </div>
-                <p className="text-xs text-[#526056] leading-relaxed mb-4">{cat.description}</p>
-                <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[#166534]">
-                  Browse category
-                  <ArrowRight className="w-3.5 h-3.5" />
+              <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#F0F2EE]">
+                <span className="font-mono text-xs text-[#6B776F] tabular-nums">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <span className="text-xs text-[#166534] font-medium tabular-nums">
+                  {count} {count === 1 ? 'item' : 'items'}
                 </span>
               </div>
+              <h2 className="font-display text-lg font-semibold text-[#142018] group-hover:text-[#166534] transition-colors mb-2">
+                {cat.name}
+              </h2>
+              <p className="text-xs text-[#526056] leading-relaxed mb-5">{cat.description}</p>
+              <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-[#166534]">
+                Browse aisle
+                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </button>
           );
         })}
@@ -62,11 +57,19 @@ export function CategoriesPage({
 export function VendorStorePage({
   seller,
   products,
+  wishlistIds = [],
+  cartQtyMap = {},
+  onToggleSave,
+  onUpdateQty,
   onNavigate,
   onAddToCart,
 }: {
   seller: SellerProfile;
   products: Product[];
+  wishlistIds?: string[];
+  cartQtyMap?: Record<string, number>;
+  onToggleSave?: (productId: string) => void;
+  onUpdateQty?: (productId: string, qty: number) => void;
   onNavigate: (route: AppRoute) => void;
   onAddToCart: (product: Product) => void;
 }) {
@@ -125,6 +128,10 @@ export function VendorStorePage({
             <ProductCard
               key={product.id}
               product={product}
+              isSaved={wishlistIds.includes(product.id)}
+              cartQty={cartQtyMap[product.id] || 0}
+              onToggleSave={onToggleSave}
+              onUpdateQty={onUpdateQty}
               onOpen={(productId) => onNavigate({ page: 'product', productId })}
               onAddToCart={onAddToCart}
             />
@@ -162,8 +169,12 @@ export function InfoPage({
       subtitle: 'Questions about an order, vendor onboarding, or bulk supply across Lagos?',
       sections: [
         {
+          heading: 'Direct online order phone lines',
+          body: `Call ${ORDER_PHONE_PRIMARY} or ${ORDER_PHONE_SECONDARY} to place an order online, request bulk pricing, or speak with our Lagos dispatch team.`,
+        },
+        {
           heading: 'Customer & vendor support',
-          body: `Email: ${settings.supportEmail} · Phone: ${settings.supportPhone} · Hours: Monday – Saturday, 8:00 AM to 6:00 PM WAT.`,
+          body: `Email: ${settings.supportEmail} · Hours: Monday – Saturday, 8:00 AM to 6:00 PM WAT.`,
         },
         {
           heading: 'Head office',
@@ -239,6 +250,24 @@ export function InfoPage({
       <h1 className="font-display text-3xl font-bold text-[#142018] mb-2">{doc.title}</h1>
       <p className="text-sm text-[#526056] mb-10">{doc.subtitle}</p>
       <div className="space-y-6 bg-white border border-[#E4E7E2] rounded-2xl p-6 sm:p-10">
+        {slug === 'contact' && (
+          <div className="pb-6 border-b border-[#ECEFE9] flex flex-wrap gap-3">
+            <a
+              href={`tel:${ORDER_PHONE_PRIMARY}`}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-mono font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors tabular-nums"
+            >
+              <Phone className="w-4 h-4" />
+              Call {ORDER_PHONE_PRIMARY}
+            </a>
+            <a
+              href={`tel:${ORDER_PHONE_SECONDARY}`}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-mono font-semibold text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7] transition-colors tabular-nums"
+            >
+              <Phone className="w-4 h-4" />
+              Call {ORDER_PHONE_SECONDARY}
+            </a>
+          </div>
+        )}
         {doc.sections.map((sec) => (
           <section key={sec.heading}>
             <h2 className="font-display text-lg font-semibold text-[#142018] mb-2">{sec.heading}</h2>

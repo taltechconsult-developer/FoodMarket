@@ -1,26 +1,38 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Minus, Plus, Star, Store } from 'lucide-react';
-import { formatDate, formatNaira } from '../lib/constants.ts';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronRight, Heart, Minus, Plus, ShieldCheck, Star, Store, Truck } from 'lucide-react';
+import { formatDate, formatNaira, getEffectiveUnitPrice } from '../lib/constants.ts';
 import { listProductReviews, submitProductReview } from '../lib/marketplaceService.ts';
 import type { AppRoute, Product, Review, SellerProfile, UserProfile } from '../types/marketplace.ts';
-import { SafeImage } from '../components/UiPrimitives.tsx';
+import { ProductCard, SafeImage } from '../components/UiPrimitives.tsx';
 
 interface ProductDetailPageProps {
   product: Product;
+  allProducts: Product[];
   seller?: SellerProfile;
   userProfile: UserProfile | null;
   customerOrderIds: string[];
+  wishlistIds: string[];
+  cartQtyMap: Record<string, number>;
+  isSaved: boolean;
+  onToggleSave: (productId: string) => void;
   onNavigate: (route: AppRoute) => void;
   onAddToCart: (product: Product, quantity: number) => void;
+  onUpdateQty: (productId: string, qty: number) => void;
 }
 
 export function ProductDetailPage({
   product,
+  allProducts,
   seller,
   userProfile,
   customerOrderIds,
+  wishlistIds,
+  cartQtyMap,
+  isSaved,
+  onToggleSave,
   onNavigate,
   onAddToCart,
+  onUpdateQty,
 }: ProductDetailPageProps) {
   const [qty, setQty] = useState(Math.max(1, product.minOrderQty || 1));
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -30,9 +42,13 @@ export function ProductDetailPage({
   const [reviewMessage, setReviewMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Reset selected quantity cleanly whenever navigating between products.
   useEffect(() => {
+    setQty(Math.max(1, product.minOrderQty || 1));
+    setComment('');
+    setReviewMessage(null);
     void listProductReviews(product.id).then(setReviews);
-  }, [product.id]);
+  }, [product.id, product.minOrderQty]);
 
   useEffect(() => {
     if (!reviewOrderId && customerOrderIds.length > 0) {
@@ -40,7 +56,18 @@ export function ProductDetailPage({
     }
   }, [customerOrderIds, reviewOrderId]);
 
+  const relatedProducts = useMemo(() => {
+    return allProducts
+      .filter((p) => p.id !== product.id && (p.categoryId === product.categoryId || p.sellerId === product.sellerId))
+      .slice(0, 3);
+  }, [allProducts, product.id, product.categoryId, product.sellerId]);
+
   const outOfStock = product.stock <= 0 || product.status === 'unavailable';
+  const unitPrice = getEffectiveUnitPrice(product, qty);
+  const bulkSavingsPct =
+    product.bulkMinQty && product.bulkPrice && product.bulkPrice < product.price
+      ? Math.round(((product.price - product.bulkPrice) / product.price) * 100)
+      : 0;
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,15 +96,23 @@ export function ProductDetailPage({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <button
-        type="button"
-        onClick={() => onNavigate({ page: 'shop' })}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#526056] hover:text-[#166534] mb-6"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to shop
-      </button>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-28 lg:pb-12">
+      {/* Breadcrumb Navigation */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#6B776F] mb-6 overflow-x-auto whitespace-nowrap">
+        <button type="button" onClick={() => onNavigate({ page: 'home' })} className="hover:text-[#166534]">
+          Home
+        </button>
+        <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+        <button
+          type="button"
+          onClick={() => onNavigate({ page: 'shop', category: product.categoryId })}
+          className="hover:text-[#166534]"
+        >
+          {product.categoryName}
+        </button>
+        <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+        <span className="text-[#142018] font-medium truncate">{product.name}</span>
+      </nav>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         <div className="lg:col-span-7 lg:sticky lg:top-24">
@@ -99,16 +134,16 @@ export function ProductDetailPage({
             {product.name}
           </h1>
 
-          <div className="flex items-center gap-3 mt-3 text-sm">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-3 text-sm">
             <span className="inline-flex items-center gap-1 text-[#142018] font-medium tabular-nums">
               <Star className="w-4 h-4 fill-[#EA580C] text-[#EA580C]" />
               {product.rating.toFixed(1)}
             </span>
-            <span className="text-[#8A968D]">·</span>
+            <span className="text-[#8A968D]" aria-hidden="true">·</span>
             <span className="text-[#526056] tabular-nums">
               {product.reviewCount + reviews.length} reviews
             </span>
-            <span className="text-[#8A968D]">·</span>
+            <span className="text-[#8A968D]" aria-hidden="true">·</span>
             <span className={outOfStock ? 'text-[#B91C1C] font-medium' : 'text-[#166534] font-medium'}>
               {outOfStock ? 'Out of stock' : `${product.stock} in stock`}
             </span>
@@ -116,9 +151,9 @@ export function ProductDetailPage({
 
           <div className="mt-6 flex items-baseline gap-3">
             <span className="font-mono text-3xl font-semibold text-[#142018] tabular-nums">
-              {formatNaira(product.price)}
+              {formatNaira(unitPrice)}
             </span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
+            {product.compareAtPrice && product.compareAtPrice > unitPrice && (
               <span className="font-mono text-sm text-[#7B877E] line-through tabular-nums">
                 {formatNaira(product.compareAtPrice)}
               </span>
@@ -129,11 +164,71 @@ export function ProductDetailPage({
             {product.minOrderQty > 1 ? ` · Min order ${product.minOrderQty}` : ''}
           </p>
 
-          <p className="text-sm text-[#3F4D43] leading-relaxed mt-6 border-t border-[#ECEFE9] pt-5">
-            {product.description}
-          </p>
+          {/* Interactive Wholesale Tier Selector */}
+          {product.bulkMinQty && product.bulkPrice && (
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setQty(Math.max(1, product.minOrderQty || 1))}
+                className={`p-3 rounded-xl border text-left transition-colors ${
+                  qty < product.bulkMinQty
+                    ? 'border-[#166534] bg-[#ECFDF3]/60'
+                    : 'border-[#E4E7E2] hover:border-[#CFD6CB]'
+                }`}
+              >
+                <p className="text-[11px] text-[#526056]">Single rate (1–{product.bulkMinQty - 1})</p>
+                <p className="font-mono text-sm font-semibold text-[#142018] mt-0.5 tabular-nums">
+                  {formatNaira(product.price)}
+                </p>
+              </button>
+              <button
+                type="button"
+                disabled={product.stock < product.bulkMinQty}
+                onClick={() => setQty(Math.min(product.stock, product.bulkMinQty!))}
+                className={`p-3 rounded-xl border text-left transition-colors disabled:opacity-50 ${
+                  qty >= product.bulkMinQty
+                    ? 'border-[#166534] bg-[#ECFDF3]/60'
+                    : 'border-[#E4E7E2] hover:border-[#CFD6CB]'
+                }`}
+              >
+                <p className="text-[11px] text-[#166534] font-medium">
+                  Wholesale ({product.bulkMinQty}+){bulkSavingsPct > 0 ? ` · -${bulkSavingsPct}%` : ''}
+                </p>
+                <p className="font-mono text-sm font-semibold text-[#142018] mt-0.5 tabular-nums">
+                  {formatNaira(product.bulkPrice)}
+                </p>
+              </button>
+            </div>
+          )}
 
-          <div className="mt-6 flex items-center gap-4">
+          <div className="mt-6 border-t border-[#ECEFE9] pt-5">
+            <h2 className="text-sm font-semibold text-[#142018] mb-2">
+              What this product contains
+            </h2>
+            <p className="text-sm text-[#3F4D43] leading-relaxed">
+              {product.description}
+            </p>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs bg-[#F8F9F7] border border-[#E4E7E2] rounded-xl p-3.5">
+              <div>
+                <dt className="text-[#6B776F]">Weight / measure</dt>
+                <dd className="font-medium text-[#142018] mt-0.5">{product.unit}</dd>
+              </div>
+              <div>
+                <dt className="text-[#6B776F]">Sourced from</dt>
+                <dd className="font-medium text-[#142018] mt-0.5">{product.location}</dd>
+              </div>
+              <div>
+                <dt className="text-[#6B776F]">Category</dt>
+                <dd className="font-medium text-[#142018] mt-0.5 truncate">{product.categoryName}</dd>
+              </div>
+              <div>
+                <dt className="text-[#6B776F]">Minimum order</dt>
+                <dd className="font-medium text-[#142018] mt-0.5 tabular-nums">{product.minOrderQty || 1} unit{(product.minOrderQty || 1) > 1 ? 's' : ''}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="mt-6 flex items-center gap-3">
             <div className="inline-flex items-center border border-[#D4DAD0] rounded-lg">
               <button
                 type="button"
@@ -158,10 +253,30 @@ export function ProductDetailPage({
               type="button"
               disabled={outOfStock}
               onClick={() => onAddToCart(product, qty)}
-              className="flex-1 py-3 px-6 text-sm font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors disabled:bg-[#E4E7E2] disabled:text-[#7B877E] tabular-nums"
+              className="flex-1 py-3 px-4 text-sm font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors disabled:bg-[#E4E7E2] disabled:text-[#7B877E] tabular-nums whitespace-nowrap"
             >
-              {outOfStock ? 'Out of stock' : `Add to cart · ${formatNaira(product.price * qty)}`}
+              {outOfStock ? 'Out of stock' : `Add · ${formatNaira(unitPrice * qty)}`}
             </button>
+
+            <button
+              type="button"
+              aria-label={isSaved ? 'Remove from saved items' : 'Save item'}
+              onClick={() => onToggleSave(product.id)}
+              className="p-3 border border-[#D4DAD0] rounded-lg hover:border-[#EA580C] transition-colors"
+            >
+              <Heart className={`w-4 h-4 ${isSaved ? 'fill-[#EA580C] text-[#EA580C]' : 'text-[#526056]'}`} />
+            </button>
+          </div>
+
+          <div className="mt-5 space-y-2 text-xs text-[#526056]">
+            <p className="flex items-center gap-2">
+              <Truck className="w-4 h-4 text-[#166534] shrink-0" />
+              Same-day or next-day Lagos dispatch with 4-digit drop-off confirmation PIN.
+            </p>
+            <p className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" />
+              Paystack-protected checkout — order verified server-side before fulfillment.
+            </p>
           </div>
 
           <div className="mt-6 pt-5 border-t border-[#ECEFE9]">
@@ -295,6 +410,56 @@ export function ProductDetailPage({
           </div>
         </div>
       </section>
+
+      {/* Related Products */}
+      {relatedProducts.length > 0 && (
+        <section className="mt-16 pt-12 border-t border-[#E4E7E2]">
+          <div className="flex items-end justify-between gap-4 mb-6">
+            <h2 className="font-display text-2xl font-semibold text-[#142018]">
+              More from this aisle
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'shop', category: product.categoryId })}
+              className="text-sm font-medium text-[#166534] hover:underline whitespace-nowrap shrink-0"
+            >
+              View category
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {relatedProducts.map((rel) => (
+              <ProductCard
+                key={rel.id}
+                product={rel}
+                isSaved={wishlistIds.includes(rel.id)}
+                cartQty={cartQtyMap[rel.id] || 0}
+                onToggleSave={onToggleSave}
+                onUpdateQty={onUpdateQty}
+                onOpen={(productId) => onNavigate({ page: 'product', productId })}
+                onAddToCart={(p) => onAddToCart(p, 1)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Compact Sticky Mobile Purchase Bar */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4E7E2] px-4 py-3 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[11px] text-[#526056] truncate">{qty} × {product.unit}</p>
+          <p className="font-mono text-base font-semibold text-[#142018] tabular-nums">
+            {formatNaira(unitPrice * qty)}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={outOfStock}
+          onClick={() => onAddToCart(product, qty)}
+          className="px-6 py-2.5 text-sm font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] disabled:bg-[#E4E7E2] disabled:text-[#7B877E] whitespace-nowrap shrink-0"
+        >
+          {outOfStock ? 'Sold out' : 'Add to cart'}
+        </button>
+      </div>
     </div>
   );
 }

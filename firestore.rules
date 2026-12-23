@@ -133,6 +133,8 @@ service cloud.firestore {
         isStr(data.unit, 1, 40) &&
         isNum(data.minOrderQty, 1, 1000) &&
         isNum(data.stock, 0, 1000000) &&
+        isOptNum(data, 'bulkMinQty', 1, 1000) &&
+        isOptNum(data, 'bulkPrice', 0, 100000000) &&
         isStr(data.imageUrl, 1, 500) &&
         isStr(data.location, 1, 80) &&
         isOptBool(data, 'featured') &&
@@ -159,6 +161,9 @@ service cloud.firestore {
         isOptStr(data, 'deliveryInstructions', 400) &&
         isNum(data.subtotal, 0, 500000000) &&
         isNum(data.deliveryFee, 0, 10000000) &&
+        isOptStr(data, 'deliveryZone', 80) &&
+        isOptStr(data, 'promoCode', 40) &&
+        isOptNum(data, 'discountAmount', 0, 500000000) &&
         isNum(data.total, 0, 510000000) &&
         isNum(data.commissionRate, 0, 50) &&
         isNum(data.commissionTotal, 0, 250000000) &&
@@ -191,6 +196,8 @@ service cloud.firestore {
         data.status in ['pending', 'accepted', 'rejected', 'preparing', 'ready', 'dispatched', 'delivered', 'cancelled', 'refunded'] &&
         isOptStr(data, 'rejectionReason', 300) &&
         isOptStr(data, 'deliveryNote', 300) &&
+        isOptStr(data, 'deliveryPin', 8) &&
+        isOptBool(data, 'pinVerified') &&
         data.commissionRecorded is bool &&
         data.items is list && data.items.size() > 0 && data.items.size() <= 25 &&
         data.items[0] is map &&
@@ -268,6 +275,7 @@ service cloud.firestore {
 
     function isValidSettings(data) {
       return isStr(data.brandName, 1, 80) &&
+        isOptStr(data, 'logoUrl', 500) &&
         isOptStr(data, 'tagline', 160) &&
         isOptStr(data, 'supportEmail', 180) &&
         isOptStr(data, 'supportPhone', 40) &&
@@ -286,6 +294,23 @@ service cloud.firestore {
         isStr(data.targetType, 2, 60) &&
         isStr(data.targetId, 1, 128) &&
         isStr(data.summary, 3, 400) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPromo(data) {
+      return isStr(data.code, 2, 40) &&
+        data.discountType in ['percent', 'fixed'] &&
+        isNum(data.value, 1, 10000000) &&
+        isNum(data.minOrderAmount, 0, 100000000) &&
+        data.active is bool &&
+        isOptStr(data, 'description', 200);
+    }
+
+    function isValidNotification(data) {
+      return isStr(data.userId, 1, 128) &&
+        isStr(data.title, 1, 120) &&
+        isStr(data.body, 1, 400) &&
+        data.read is bool &&
         data.createdAt is timestamp;
     }
 
@@ -413,7 +438,7 @@ service cloud.firestore {
       allow list: if resource.data.status == 'approved' || isAdmin() || (isSignedIn() && resource.data.sellerId == request.auth.uid);
       allow create: if isValidId(productId) && isVerified() && isValidProduct(incoming()) &&
         incoming().keys().hasAll(['sellerId', 'sellerName', 'categoryId', 'categoryName', 'name', 'description', 'price', 'unit', 'minOrderQty', 'stock', 'imageUrl', 'location', 'status', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['sellerId', 'sellerName', 'categoryId', 'categoryName', 'name', 'description', 'price', 'compareAtPrice', 'unit', 'minOrderQty', 'stock', 'imageUrl', 'location', 'featured', 'isBestSeller', 'isNewArrival', 'isSpecialOffer', 'rating', 'reviewCount', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['sellerId', 'sellerName', 'categoryId', 'categoryName', 'name', 'description', 'price', 'compareAtPrice', 'unit', 'minOrderQty', 'stock', 'bulkMinQty', 'bulkPrice', 'imageUrl', 'location', 'featured', 'isBestSeller', 'isNewArrival', 'isSpecialOffer', 'rating', 'reviewCount', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
@@ -432,7 +457,7 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().status in ['pending', 'unavailable'] &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'categoryId', 'categoryName', 'price', 'compareAtPrice', 'unit', 'minOrderQty', 'stock', 'imageUrl', 'location', 'status', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'categoryId', 'categoryName', 'price', 'compareAtPrice', 'unit', 'minOrderQty', 'stock', 'bulkMinQty', 'bulkPrice', 'imageUrl', 'location', 'status', 'updatedAt'])
         )
       );
       allow delete: if isValidId(productId) && isVerified() && (isAdmin() || isOwner(existing().sellerId));
@@ -444,7 +469,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow create: if isValidId(orderId) && isVerified() && isValidOrder(incoming()) &&
         incoming().keys().hasAll(['orderNumber', 'customerId', 'customerName', 'customerEmail', 'customerPhone', 'deliveryAddress', 'city', 'state', 'subtotal', 'deliveryFee', 'total', 'commissionRate', 'commissionTotal', 'paymentMethod', 'paymentReference', 'paymentStatus', 'status', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['orderNumber', 'customerId', 'customerName', 'customerEmail', 'customerPhone', 'deliveryAddress', 'city', 'state', 'deliveryInstructions', 'subtotal', 'deliveryFee', 'total', 'commissionRate', 'commissionTotal', 'paymentMethod', 'paymentReference', 'paymentStatus', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['orderNumber', 'customerId', 'customerName', 'customerEmail', 'customerPhone', 'deliveryAddress', 'city', 'state', 'deliveryInstructions', 'subtotal', 'deliveryFee', 'deliveryZone', 'promoCode', 'discountAmount', 'total', 'commissionRate', 'commissionTotal', 'paymentMethod', 'paymentReference', 'paymentStatus', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
         incoming().customerId == request.auth.uid &&
         incoming().paymentStatus == 'pending' &&
         incoming().status == 'pending' &&
@@ -478,7 +503,7 @@ service cloud.firestore {
       );
       allow create: if isValidId(subOrderId) && isVerified() && isValidSubOrder(incoming()) &&
         incoming().keys().hasAll(['orderId', 'orderNumber', 'customerId', 'customerName', 'customerPhone', 'deliveryAddress', 'city', 'sellerId', 'sellerName', 'subtotal', 'deliveryFee', 'grossAmount', 'commissionRate', 'commissionAmount', 'netSellerAmount', 'paymentStatus', 'status', 'items', 'commissionRecorded', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['orderId', 'orderNumber', 'customerId', 'customerName', 'customerPhone', 'deliveryAddress', 'city', 'sellerId', 'sellerName', 'subtotal', 'deliveryFee', 'grossAmount', 'commissionRate', 'commissionAmount', 'netSellerAmount', 'paymentStatus', 'status', 'items', 'rejectionReason', 'deliveryNote', 'commissionRecorded', 'isDemo', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['orderId', 'orderNumber', 'customerId', 'customerName', 'customerPhone', 'deliveryAddress', 'city', 'sellerId', 'sellerName', 'subtotal', 'deliveryFee', 'grossAmount', 'commissionRate', 'commissionAmount', 'netSellerAmount', 'paymentStatus', 'status', 'items', 'rejectionReason', 'deliveryNote', 'deliveryPin', 'pinVerified', 'commissionRecorded', 'isDemo', 'createdAt', 'updatedAt']) &&
         incoming().customerId == request.auth.uid &&
         incoming().paymentStatus == 'pending' &&
         incoming().status == 'pending' &&
@@ -497,7 +522,7 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().status in ['accepted', 'rejected', 'preparing', 'ready', 'dispatched', 'delivered'] &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'deliveryNote', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'deliveryNote', 'pinVerified', 'updatedAt'])
         )
       );
       allow delete: if isValidId(subOrderId) && isAdmin();
@@ -605,6 +630,38 @@ service cloud.firestore {
         incoming().keys().hasOnly(['actorId', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
         incoming().actorId == request.auth.uid &&
         incoming().createdAt == request.time;
+    }
+
+    // ---- Promo Codes (Public read for checkout validation, Admin write) ----
+    match /promoCodes/{promoId} {
+      allow get: if isValidId(promoId);
+      allow list: if true;
+      allow create: if isValidId(promoId) && isAdmin() && isValidPromo(incoming()) &&
+        incoming().keys().hasAll(['code', 'discountType', 'value', 'minOrderAmount', 'active']) &&
+        incoming().keys().hasOnly(['code', 'discountType', 'value', 'minOrderAmount', 'active', 'description']);
+      allow update: if isValidId(promoId) && isAdmin() && isValidPromo(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['code', 'discountType', 'value', 'minOrderAmount', 'active', 'description']);
+      allow delete: if isValidId(promoId) && isAdmin();
+    }
+
+    // ---- User Notifications ----
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(notificationId) && isVerified() && isValidNotification(incoming()) &&
+        incoming().keys().hasAll(['userId', 'title', 'body', 'read', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'body', 'read', 'createdAt']) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isVerified() && isValidNotification(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(existing().userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        )
+      );
+      allow delete: if isValidId(notificationId) && (isOwner(existing().userId) || isAdmin());
     }
   }
 }

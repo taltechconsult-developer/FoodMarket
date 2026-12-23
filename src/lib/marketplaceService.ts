@@ -17,12 +17,15 @@ import {
 import { db, auth, handleFirestoreError, OperationType } from './firebase.ts';
 import {
   DEFAULT_PLATFORM_SETTINGS,
+  DEMO_PROMO_CODES,
   INITIAL_CATEGORIES,
   DEMO_SELLERS,
   DEMO_PRODUCTS,
+  DEMO_PRODUCT_IMAGE_BY_ID,
   slugify,
 } from './constants.ts';
 import type {
+  AppNotification,
   AuditLog,
   Category,
   Order,
@@ -33,6 +36,7 @@ import type {
   PlatformSettings,
   Product,
   ProductStatus,
+  PromoCode,
   RefundRequest,
   Review,
   SavedAddress,
@@ -231,7 +235,11 @@ export async function listApprovedProducts(): Promise<Product[]> {
     const snap = await getDocs(
       query(collection(db, 'products'), where('status', '==', 'approved'), limit(100)),
     );
-    const dbProducts = snap.docs.map((d) => normalizeDoc<Product>(d.id, d.data()));
+    const dbProducts = snap.docs.map((d) => {
+      const p = normalizeDoc<Product>(d.id, d.data());
+      const syncedImage = DEMO_PRODUCT_IMAGE_BY_ID[p.id];
+      return syncedImage ? { ...p, imageUrl: syncedImage } : p;
+    });
     return dbProducts.length > 0 ? dbProducts : DEMO_PRODUCTS;
   } catch (error) {
     console.warn('Fallback to demo catalog:', error);
@@ -383,6 +391,8 @@ export async function createSellerProduct(
     unit: string;
     minOrderQty: number;
     stock: number;
+    bulkMinQty?: number;
+    bulkPrice?: number;
     imageUrl: string;
     location: string;
   },
@@ -401,6 +411,8 @@ export async function createSellerProduct(
       unit: data.unit.slice(0, 40),
       minOrderQty: Math.max(1, Math.round(data.minOrderQty)),
       stock: Math.max(0, Math.round(data.stock)),
+      ...(data.bulkMinQty ? { bulkMinQty: Math.max(2, Math.round(data.bulkMinQty)) } : {}),
+      ...(data.bulkPrice ? { bulkPrice: Math.max(1, Math.round(data.bulkPrice)) } : {}),
       imageUrl: data.imageUrl.trim().slice(0, 500),
       location: data.location.trim().slice(0, 80),
       featured: false,
@@ -432,6 +444,8 @@ export async function updateSellerProduct(
     unit: string;
     minOrderQty: number;
     stock: number;
+    bulkMinQty?: number;
+    bulkPrice?: number;
     imageUrl: string;
     location: string;
     status: 'pending' | 'unavailable';
@@ -449,6 +463,8 @@ export async function updateSellerProduct(
       unit: data.unit.slice(0, 40),
       minOrderQty: Math.max(1, Math.round(data.minOrderQty)),
       stock: Math.max(0, Math.round(data.stock)),
+      ...(data.bulkMinQty ? { bulkMinQty: Math.max(2, Math.round(data.bulkMinQty)) } : {}),
+      ...(data.bulkPrice ? { bulkPrice: Math.max(1, Math.round(data.bulkPrice)) } : {}),
       imageUrl: data.imageUrl.trim().slice(0, 500),
       location: data.location.trim().slice(0, 80),
       status: data.status,
@@ -483,6 +499,9 @@ export async function createMultiVendorOrder(input: {
   commissionRate: number;
   subtotal: number;
   deliveryFee: number;
+  deliveryZone?: string;
+  promoCode?: string;
+  discountAmount?: number;
   total: number;
   commissionTotal: number;
   vendorSubOrders: {
@@ -515,6 +534,9 @@ export async function createMultiVendorOrder(input: {
       deliveryInstructions: input.deliveryInstructions.trim().slice(0, 400),
       subtotal: Math.round(input.subtotal),
       deliveryFee: Math.round(input.deliveryFee),
+      ...(input.deliveryZone ? { deliveryZone: input.deliveryZone.slice(0, 80) } : {}),
+      ...(input.promoCode ? { promoCode: input.promoCode.slice(0, 40) } : {}),
+      discountAmount: Math.round(input.discountAmount || 0),
       total: Math.round(input.total),
       commissionRate: input.commissionRate,
       commissionTotal: Math.round(input.commissionTotal),
@@ -529,6 +551,7 @@ export async function createMultiVendorOrder(input: {
 
     for (const sub of input.vendorSubOrders) {
       const subRef = doc(collection(db, 'subOrders'));
+      const deliveryPin = String(Math.floor(1000 + Math.random() * 9000));
       batch.set(subRef, {
         orderId: orderRef.id,
         orderNumber,
@@ -548,6 +571,8 @@ export async function createMultiVendorOrder(input: {
         paymentStatus: 'pending',
         status: 'pending',
         items: sub.items,
+        deliveryPin,
+        pinVerified: false,
         commissionRecorded: false,
         isDemo: Boolean(input.isDemo),
         createdAt: serverTimestamp(),
@@ -556,6 +581,11 @@ export async function createMultiVendorOrder(input: {
     }
 
     await batch.commit();
+    await createNotification(
+      input.customerId,
+      `Order ${orderNumber} placed`,
+      `Your order across ${input.vendorSubOrders.length} vendor(s) has been saved. Complete payment verification to begin dispatch.`,
+    );
     return { orderId: orderRef.id, orderNumber };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'orders');
@@ -609,7 +639,7 @@ export async function listSellerSubOrders(sellerId: string): Promise<SubOrder[]>
 export async function updateSellerSubOrderStatus(
   subOrderId: string,
   status: Extract<SubOrderStatus, 'accepted' | 'rejected' | 'preparing' | 'ready' | 'dispatched' | 'delivered'>,
-  extra?: { rejectionReason?: string; deliveryNote?: string },
+  extra?: { rejectionReason?: string; deliveryNote?: string; pinVerified?: boolean; customerId?: string; orderNumber?: string },
 ): Promise<void> {
   const path = `subOrders/${subOrderId}`;
   try {
@@ -623,7 +653,17 @@ export async function updateSellerSubOrderStatus(
     if (extra?.deliveryNote !== undefined) {
       payload.deliveryNote = extra.deliveryNote.trim().slice(0, 300);
     }
+    if (extra?.pinVerified !== undefined) {
+      payload.pinVerified = extra.pinVerified;
+    }
     await updateDoc(doc(db, 'subOrders', subOrderId), payload);
+    if (extra?.customerId && extra?.orderNumber) {
+      await createNotification(
+        extra.customerId,
+        `Order ${extra.orderNumber} updated`,
+        `Vendor package status is now ${status}.${extra.pinVerified ? ' Delivery PIN verified.' : ''}`,
+      );
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -799,7 +839,11 @@ export async function loadAdminWorkspaceData() {
       sellerPrivateMap: Object.fromEntries(
         sellerPrivSnap.docs.map((d) => [d.id, d.data() as SellerPrivate]),
       ),
-      products: productsSnap.docs.map((d) => normalizeDoc<Product>(d.id, d.data())),
+      products: productsSnap.docs.map((d) => {
+        const p = normalizeDoc<Product>(d.id, d.data());
+        const syncedImage = DEMO_PRODUCT_IMAGE_BY_ID[p.id];
+        return syncedImage ? { ...p, imageUrl: syncedImage } : p;
+      }),
       categories: categoriesSnap.docs.map((d) => normalizeDoc<Category>(d.id, d.data())),
       orders: ordersSnap.docs.map((d) => normalizeDoc<Order>(d.id, d.data())),
       subOrders: subOrdersSnap.docs.map((d) => normalizeDoc<SubOrder>(d.id, d.data())),
@@ -881,7 +925,39 @@ export async function adminConfirmPaymentAndRecordCommission(order: Order, subOr
     }
 
     await batch.commit();
-    await writeAuditLog('CONFIRM_PAYMENT', 'order', order.id, `Verified payment and recorded commission for ${order.orderNumber}`);
+
+    // Automatically deduct purchased stock levels on verified payment.
+    for (const sub of subOrders) {
+      for (const item of sub.items) {
+        try {
+          const pRef = doc(db, 'products', item.productId);
+          const pSnap = await getDoc(pRef);
+          if (pSnap.exists()) {
+            const currentStock = Number(pSnap.data().stock || 0);
+            const nextStock = Math.max(0, currentStock - item.quantity);
+            await updateDoc(pRef, {
+              stock: nextStock,
+              ...(nextStock === 0 ? { status: 'unavailable' } : {}),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (stockErr) {
+          console.warn('Stock deduction skipped for', item.productId, stockErr);
+        }
+      }
+      await createNotification(
+        sub.sellerId,
+        `New paid order ${order.orderNumber}`,
+        `${order.customerName} paid ${sub.grossAmount.toLocaleString('en-NG')} NGN. Please prepare items for dispatch.`,
+      );
+    }
+    await createNotification(
+      order.customerId,
+      `Payment confirmed: ${order.orderNumber}`,
+      'Your payment is verified and vendors are preparing your foodstuff items.',
+    );
+
+    await writeAuditLog('CONFIRM_PAYMENT', 'order', order.id, `Verified payment, deducted stock, and recorded commission for ${order.orderNumber}`);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `orders/${order.id}`);
   }
@@ -1008,6 +1084,8 @@ export async function seedDemoMarketplaceData(): Promise<void> {
       unit: p.unit,
       minOrderQty: p.minOrderQty,
       stock: p.stock,
+      ...(p.bulkMinQty ? { bulkMinQty: p.bulkMinQty } : {}),
+      ...(p.bulkPrice ? { bulkPrice: p.bulkPrice } : {}),
       imageUrl: p.imageUrl,
       location: p.location,
       featured: Boolean(p.featured),
@@ -1022,11 +1100,96 @@ export async function seedDemoMarketplaceData(): Promise<void> {
       updatedAt: serverTimestamp(),
     });
   }
+  for (const promo of DEMO_PROMO_CODES) {
+    batch.set(doc(db, 'promoCodes', promo.id), {
+      code: promo.code,
+      discountType: promo.discountType,
+      value: promo.value,
+      minOrderAmount: promo.minOrderAmount,
+      active: promo.active,
+      description: promo.description,
+    });
+  }
   try {
     await batch.commit();
-    await writeAuditLog('SEED_DEMO', 'marketplace', 'global', 'Seeded 12 categories, 3 demo vendors, and 15 sample Nigerian foodstuff products.');
+    await writeAuditLog('SEED_DEMO', 'marketplace', 'global', 'Seeded 12 categories, 3 demo vendors, 15 uniquely photographed Nigerian foodstuff products, and 2 promo codes.');
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'seed_demo');
+  }
+}
+
+// ---- Promo Codes ----
+export async function listPromoCodes(): Promise<PromoCode[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'promoCodes'), limit(30)));
+    if (snap.empty) return DEMO_PROMO_CODES;
+    return snap.docs.map((d) => normalizeDoc<PromoCode>(d.id, d.data()));
+  } catch (error) {
+    console.warn('Fallback to default promo codes:', error);
+    return DEMO_PROMO_CODES;
+  }
+}
+
+export async function savePromoCode(promo: Omit<PromoCode, 'id' | 'createdAt'>): Promise<void> {
+  const code = promo.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40);
+  if (!code) return;
+  try {
+    await setDoc(doc(db, 'promoCodes', code), {
+      code,
+      discountType: promo.discountType,
+      value: Number(promo.value),
+      minOrderAmount: Math.max(0, Number(promo.minOrderAmount)),
+      active: Boolean(promo.active),
+      description: promo.description.trim().slice(0, 200),
+    });
+    await writeAuditLog('SAVE_PROMO', 'promo', code, `Saved promo voucher ${code}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `promoCodes/${code}`);
+  }
+}
+
+export async function deletePromoCode(code: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'promoCodes', code));
+    await writeAuditLog('DELETE_PROMO', 'promo', code, `Deleted promo voucher ${code}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `promoCodes/${code}`);
+  }
+}
+
+// ---- Notifications ----
+export async function createNotification(userId: string, title: string, body: string): Promise<void> {
+  if (!userId || userId.startsWith('demo-')) return;
+  try {
+    await addDoc(collection(db, 'notifications'), {
+      userId,
+      title: title.slice(0, 120),
+      body: body.slice(0, 400),
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.warn('Notification write skipped:', error);
+  }
+}
+
+export async function listUserNotifications(userId: string): Promise<AppNotification[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'notifications'), where('userId', '==', userId), limit(40)),
+    );
+    return snap.docs.map((d) => normalizeDoc<AppNotification>(d.id, d.data()));
+  } catch (error) {
+    console.warn('Could not load notifications:', error);
+    return [];
+  }
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'notifications', notificationId), { read: true });
+  } catch (error) {
+    console.warn('Mark notification read skipped:', error);
   }
 }
 
