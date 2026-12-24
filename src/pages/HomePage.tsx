@@ -1,5 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, MessageCircle, Phone, Play, Search, Star, TrendingDown, TrendingUp } from 'lucide-react';
+import React, { useMemo } from 'react';
+import {
+  ArrowRight,
+  Leaf,
+  MessageCircle,
+  Package,
+  Phone,
+  Play,
+  ShieldCheck,
+  Smile,
+  Star,
+  TrendingDown,
+  TrendingUp,
+  Truck,
+} from 'lucide-react';
 import {
   IMAGES,
   ORDER_PHONE_PRIMARY,
@@ -46,8 +59,6 @@ export function HomePage({
   onAddBundle,
   onOpenWelcomeVideo,
 }: HomePageProps) {
-  const [searchTerm, setSearchTerm] = useState('');
-
   const bundleOverrideMap = useMemo(
     () => new Map(marketPrices.filter((m) => m.itemType === 'bundle').map((m) => [m.id, m])),
     [marketPrices],
@@ -91,11 +102,6 @@ export function HomePage({
     return bestVal ? formatDate(bestVal) : null;
   }, [marketPrices]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    onNavigate({ page: 'shop', search: searchTerm.trim() || undefined });
-  };
-
   const featuredProducts = products.filter((p) => p.featured).slice(0, 6);
   const displayFeatured = featuredProducts.length >= 3 ? featuredProducts : products.slice(0, 6);
   const featuredIds = new Set(displayFeatured.map((p) => p.id));
@@ -107,141 +113,228 @@ export function HomePage({
 
   return (
     <div>
-      {/* Hero Split */}
-      <section className="bg-white border-b border-[#E4E7E2]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-14 lg:pb-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-            <div className="lg:col-span-6 flex flex-col justify-center">
-              <p className="text-xs font-medium text-[#166534] mb-4 animate-fm-rise-in" style={{ animationDelay: '0ms' }}>
-                Lagos Multi-Vendor Foodstuff Marketplace
-              </p>
-              <h1 className="font-display text-[clamp(2.35rem,4.2vw,3.65rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#142018] mb-5 animate-fm-rise-in" style={{ animationDelay: '70ms' }}>
-                Authentic Nigerian foodstuff, delivered cleanly from trusted sellers.
-              </h1>
-              <p className="text-base text-[#526056] leading-relaxed max-w-xl mb-8 animate-fm-rise-in" style={{ animationDelay: '140ms' }}>
-                Buy Ofada rice, Ijebu garri, honey beans, red palm oil, smoked crayfish, and fresh tubers from multiple verified Lagos vendors in a single checkout.
-              </p>
+      {/* Hero — Warm editorial layout inspired by fresh natural market storefronts */}
+      <section className="relative overflow-x-clip bg-gradient-to-br from-[#FCFDFA] via-[#F6F9EF] to-[#EBF3DF] border-b border-[#E4E9DC]">
+        {/* Soft botanical glow behind the food photography */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-[-6rem] w-[34rem] h-[34rem] rounded-full bg-[#DCEBC8]/55 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-12 left-[-8rem] w-[24rem] h-[24rem] rounded-full bg-[#E8F3D9]/65 blur-3xl"
+        />
 
-              <form
-                onSubmit={handleSearch}
-                style={{ animationDelay: '200ms' }}
-                className="flex items-center bg-[#F8F9F7] border border-[#D4DAD0] rounded-xl p-1.5 max-w-xl mb-6 focus-within:border-[#166534] focus-within:bg-white transition-colors animate-fm-rise-in"
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10 lg:pt-14 lg:pb-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+            {/* Left Copy & Signature Pill Actions */}
+            <div className="lg:col-span-6 flex flex-col items-start">
+              <span
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#E9F3DF] border border-[#D4E6C3] text-xs font-medium text-[#166534] mb-5 animate-fm-rise-in"
+                style={{ animationDelay: '0ms' }}
               >
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 text-[#6B776F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search Ofada rice, palm oil, crayfish..."
-                    aria-label="Search foodstuff"
-                    className="w-full pl-9 pr-3 py-2.5 text-sm bg-transparent text-[#142018] placeholder:text-[#7B877E] focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 text-sm font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D] active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
-                >
-                  Browse market
-                </button>
-              </form>
+                <Leaf className="w-3.5 h-3.5 shrink-0" />
+                Fresh from Lagos Markets
+              </span>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#526056] animate-fm-rise-in" style={{ animationDelay: '260ms' }}>
-                <span className="text-[#7B877E]">Popular:</span>
+              <h1
+                className="font-editorial text-[clamp(2.25rem,4.1vw,3.75rem)] font-bold leading-[1.06] tracking-[-0.025em] text-[#142018] mb-5 animate-fm-rise-in"
+                style={{ animationDelay: '70ms' }}
+              >
+                Authentic Nigerian{' '}
+                <span className="text-[#16803C]">Foodstuff</span>, Delivered to You
+              </h1>
+
+              <p
+                className="text-[15px] sm:text-base text-[#526056] leading-relaxed max-w-lg mb-8 animate-fm-rise-in"
+                style={{ animationDelay: '140ms' }}
+              >
+                Skip the market stress. Shop Ofada rice, Ijebu garri, honey beans, palm oil, crayfish, and fresh tubers from verified Lagos vendors—all in one checkout.
+              </p>
+
+              <div
+                className="flex flex-wrap items-center gap-3.5 mb-7 animate-fm-rise-in"
+                style={{ animationDelay: '210ms' }}
+              >
                 <button
                   type="button"
-                  onClick={() => onNavigate({ page: 'shop', category: 'rice-grains' })}
-                  className="hover:text-[#166534] underline underline-offset-4 decoration-[#D4DAD0] hover:decoration-[#166534] transition-colors"
+                  onClick={() => onNavigate({ page: 'shop' })}
+                  className="inline-flex items-center gap-2.5 px-7 py-3.5 text-sm font-semibold text-white bg-[#166534] rounded-full hover:bg-[#14532D] active:scale-[0.98] transition-all shadow-[0_10px_24px_-12px_rgba(22,101,52,0.75)]"
                 >
-                  Rice & grains
+                  Shop Now
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'shop', category: 'garri-cassava' })}
-                  className="hover:text-[#166534] underline underline-offset-4 decoration-[#D4DAD0] hover:decoration-[#166534] transition-colors"
+                <a
+                  href="#bundles"
+                  className="inline-flex items-center gap-2.5 px-7 py-3.5 text-sm font-semibold text-[#142018] bg-[#FBC53B] rounded-full hover:bg-[#F3B71F] active:scale-[0.98] transition-all shadow-[0_10px_24px_-12px_rgba(217,155,14,0.65)]"
                 >
-                  Garri Ijebu
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'shop', category: 'oils' })}
-                  className="hover:text-[#166534] underline underline-offset-4 decoration-[#D4DAD0] hover:decoration-[#166534] transition-colors"
-                >
-                  Red palm oil
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ page: 'seller-register' })}
-                  className="text-[#EA580C] font-medium hover:underline underline-offset-4"
-                >
-                  Open a vendor store
-                </button>
+                  Explore Bundles
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+              </div>
+
+              <div
+                className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#526056] animate-fm-rise-in"
+                style={{ animationDelay: '260ms' }}
+              >
                 {onOpenWelcomeVideo && (
                   <button
                     type="button"
                     onClick={onOpenWelcomeVideo}
-                    className="inline-flex items-center gap-1.5 font-medium text-[#166534] hover:text-[#14532D] transition-colors"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#166534] hover:text-[#14532D] transition-colors"
                   >
-                    <Play className="w-3 h-3 fill-current" />
+                    <Play className="w-3.5 h-3.5 fill-current" />
                     Watch welcome video
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ page: 'shop', filter: 'offers' })}
+                  className="hover:text-[#166534] underline underline-offset-4 decoration-[#CBD5BE] hover:decoration-[#166534] transition-colors"
+                >
+                  Weekly offers
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ page: 'seller-register' })}
+                  className="text-[#92400E] font-medium hover:underline underline-offset-4"
+                >
+                  Open a vendor store
+                </button>
               </div>
             </div>
 
-            <div className="lg:col-span-6">
-              <div className="relative h-full min-h-[300px] sm:min-h-[400px] rounded-2xl overflow-hidden bg-[#ECEFE9] animate-fm-scale-in" style={{ animationDelay: '120ms' }}>
-                <SafeImage
-                  src={IMAGES.hero}
-                  alt="Fresh Nigerian foodstuff staples including Ofada rice, palm oil, brown beans, yams, and scotch bonnet peppers"
-                  fallbackTitle="Fresh Nigerian Foodstuff"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#142018]/80 via-[#142018]/35 to-transparent p-6 flex items-end justify-between gap-4">
-                  <div className="text-white">
-                    <p className="font-display text-base font-semibold leading-snug">
-                      Fresh Lagos market sourcing
-                    </p>
-                    <p className="text-xs text-white/80 mt-0.5">
-                      Cleanly weighed bags, sealed oils, and verified dispatch PINs
-                    </p>
+            {/* Right Composition — Sunlit Nigerian Foodstuff + Floating Trust Cards */}
+            <div className="lg:col-span-6 relative">
+              <div
+                className="relative mx-auto max-w-xl lg:max-w-none animate-fm-scale-in"
+                style={{ animationDelay: '120ms' }}
+              >
+                <div className="aspect-[16/11] sm:aspect-[16/10] lg:aspect-[5/4] rounded-[28px] overflow-hidden bg-[#ECEFE9] shadow-[0_24px_60px_-24px_rgba(20,45,28,0.28)] ring-4 ring-white/80">
+                  <SafeImage
+                    src={IMAGES.hero}
+                    alt="Fresh Nigerian foodstuff staples including Ofada rice, palm oil, honey beans, garri, yams, and scotch bonnet peppers"
+                    fallbackTitle="Fresh Nigerian Foodstuff"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                {/* Floating Card 1 — Top Left */}
+                <div className="hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute -top-5 -left-4 lg:-left-8 max-w-[215px]">
+                  <span className="w-9 h-9 rounded-full bg-[#E8F5DF] text-[#166534] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#142018] leading-tight">100% Authentic</p>
+                    <p className="text-[11px] text-[#526056] leading-tight mt-0.5">Clean & accurately weighed</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ page: 'shop', filter: 'offers' })}
-                    className="text-xs font-medium text-white underline underline-offset-4 hover:text-white/85 whitespace-nowrap shrink-0"
-                  >
-                    Weekly offers
-                  </button>
+                </div>
+
+                {/* Floating Card 2 — Bottom Left */}
+                <div className="hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute -bottom-4 left-4 lg:-left-10 max-w-[220px]">
+                  <span className="w-9 h-9 rounded-full bg-[#FEF4D6] text-[#B45309] flex items-center justify-center shrink-0">
+                    <Truck className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#142018] leading-tight">Fast Lagos Delivery</p>
+                    <p className="text-[11px] text-[#526056] leading-tight mt-0.5">Freshness, delivered fast.</p>
+                  </div>
+                </div>
+
+                {/* Floating Card 3 — Middle Right */}
+                <div className="hidden sm:flex flex-col gap-2 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute top-1/2 -translate-y-1/2 -right-3 xl:-right-6 min-w-[148px]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-full bg-[#FEF4D6] text-[#D97706] flex items-center justify-center shrink-0">
+                      <Star className="w-4 h-4 fill-[#F59E0B] text-[#F59E0B]" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#142018] leading-none tabular-nums">4.9/5</p>
+                      <p className="text-[11px] text-[#526056] mt-1 leading-none">Lagos Buyers</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center -space-x-2 pt-0.5">
+                    {['AA', 'CO', 'FB'].map((initials, i) => (
+                      <span
+                        key={initials}
+                        className={`w-6 h-6 rounded-full ring-2 ring-white text-[9px] font-bold text-white flex items-center justify-center ${
+                          i === 0 ? 'bg-[#166534]' : i === 1 ? 'bg-[#B45309]' : 'bg-[#854D0E]'
+                        }`}
+                      >
+                        {initials}
+                      </span>
+                    ))}
+                    <span className="w-6 h-6 rounded-full ring-2 ring-white bg-[#14532D] text-[10px] font-bold text-white flex items-center justify-center">
+                      +
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Compact Mobile Trust Row */}
+              <div className="grid grid-cols-3 gap-2 mt-4 sm:hidden">
+                <div className="bg-white/95 border border-[#E6ECE1] rounded-xl p-2.5 text-center">
+                  <ShieldCheck className="w-4 h-4 text-[#166534] mx-auto mb-1" />
+                  <p className="text-[11px] font-semibold text-[#142018] leading-tight">100% Authentic</p>
+                </div>
+                <div className="bg-white/95 border border-[#E6ECE1] rounded-xl p-2.5 text-center">
+                  <Truck className="w-4 h-4 text-[#B45309] mx-auto mb-1" />
+                  <p className="text-[11px] font-semibold text-[#142018] leading-tight">Fast Delivery</p>
+                </div>
+                <div className="bg-white/95 border border-[#E6ECE1] rounded-xl p-2.5 text-center">
+                  <Star className="w-4 h-4 text-[#F59E0B] fill-[#F59E0B] mx-auto mb-1" />
+                  <p className="text-[11px] font-semibold text-[#142018] leading-tight">4.9/5 Rated</p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 4-column marketplace strip below hero */}
+          {/* Floating White 4-Column Feature Bar */}
           <ScrollReveal delay={80}>
-            <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-y-6 lg:gap-0 border-t border-[#E4E7E2] pt-8 lg:divide-x lg:divide-[#E4E7E2]">
-              <div className="lg:pr-6">
-                <p className="font-display text-lg font-semibold text-[#142018] tabular-nums">
-                  {categories.length} Categories
-                </p>
-                <p className="text-xs text-[#526056] mt-0.5">Everyday Nigerian pantry staples</p>
+            <div className="mt-12 lg:mt-14 bg-white rounded-2xl border border-[#E6EBE1] shadow-[0_14px_40px_-20px_rgba(20,45,28,0.14)] px-5 py-5 sm:px-7 sm:py-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 lg:gap-6">
+              <div className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-full bg-[#EDF6E7] text-[#166534] flex items-center justify-center shrink-0">
+                  <Leaf className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#142018] tabular-nums">
+                    {categories.length} Food Categories
+                  </p>
+                  <p className="text-xs text-[#526056] mt-0.5">Everyday Nigerian staples</p>
+                </div>
               </div>
-              <div className="lg:px-6">
-                <p className="font-display text-lg font-semibold text-[#142018] tabular-nums">
-                  {sellers.length} Verified Vendors
-                </p>
-                <p className="text-xs text-[#526056] mt-0.5">Reviewed before selling publicly</p>
+
+              <div className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-full bg-[#EDF6E7] text-[#166534] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#142018]">Secure Payments</p>
+                  <p className="text-xs text-[#526056] mt-0.5">Bank transfer & Paystack</p>
+                </div>
               </div>
-              <div className="lg:px-6">
-                <p className="font-display text-lg font-semibold text-[#142018] tabular-nums">
-                  Free over {formatNaira(settings.freeDeliveryThreshold)}
-                </p>
-                <p className="text-xs text-[#526056] mt-0.5">Lagos Mainland, Island & Lekki</p>
+
+              <div className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-full bg-[#EDF6E7] text-[#166534] flex items-center justify-center shrink-0">
+                  <Package className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#142018] tabular-nums">
+                    Free over {formatNaira(settings.freeDeliveryThreshold)}
+                  </p>
+                  <p className="text-xs text-[#526056] mt-0.5">Lagos Mainland, Island & Lekki</p>
+                </div>
               </div>
-              <div className="lg:pl-6">
-                <p className="font-display text-lg font-semibold text-[#142018]">Paystack Protected</p>
-                <p className="text-xs text-[#526056] mt-0.5">Card and bank transfer checkout</p>
+
+              <div className="flex items-center gap-3.5">
+                <span className="w-10 h-10 rounded-full bg-[#EDF6E7] text-[#166534] flex items-center justify-center shrink-0">
+                  <Smile className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#142018] tabular-nums">
+                    {sellers.length} Verified Vendors
+                  </p>
+                  <p className="text-xs text-[#526056] mt-0.5">Reviewed before selling</p>
+                </div>
               </div>
             </div>
           </ScrollReveal>
@@ -459,7 +552,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate({ page: 'shop' })}
-                  className="text-sm font-medium text-[#EA580C] hover:underline whitespace-nowrap shrink-0"
+                  className="text-sm font-medium text-[#166534] hover:underline whitespace-nowrap shrink-0"
                 >
                   Shop all {products.length} items
                 </button>
@@ -524,7 +617,7 @@ export function HomePage({
                             <span>{seller.city}, {seller.state}</span>
                             <span aria-hidden="true">·</span>
                             <span className="inline-flex items-center gap-0.5 text-[#142018] font-medium">
-                              <Star className="w-3 h-3 fill-[#EA580C] text-[#EA580C]" />
+                              <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
                               {seller.rating.toFixed(1)}
                             </span>
                             <span aria-hidden="true">·</span>

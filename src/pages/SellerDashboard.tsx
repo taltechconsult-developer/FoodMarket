@@ -301,7 +301,7 @@ export function SellerDashboard({
       </div>
 
       {seller.status !== 'approved' && (
-        <div className="mt-5 p-4 rounded-xl bg-[#FFF4ED] border border-[#FED7AA] text-sm text-[#9A3412]">
+        <div className="mt-5 p-4 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-sm text-[#92400E]">
           Your store status is currently <strong>{seller.status}</strong>. You can prepare product listings now, and they will go live once an administrator approves your store and products.
         </div>
       )}
@@ -355,9 +355,9 @@ export function SellerDashboard({
           </div>
 
           {products.some((p) => p.stock <= 10) && (
-            <div className="bg-[#FFF4ED] border border-[#FED7AA] rounded-xl p-5">
-              <p className="text-sm font-semibold text-[#9A3412] mb-1">Low-stock alert</p>
-              <p className="text-xs text-[#9A3412]">
+            <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-5">
+              <p className="text-sm font-semibold text-[#92400E] mb-1">Low-stock alert</p>
+              <p className="text-xs text-[#92400E]">
                 Restock soon:{' '}
                 {products
                   .filter((p) => p.stock <= 10)
@@ -594,7 +594,7 @@ export function SellerDashboard({
                       <td className="px-5 py-3 font-mono text-xs">{tx.reference}</td>
                       <td className="px-5 py-3 capitalize">{tx.type.replace('_', ' ')}</td>
                       <td className="px-5 py-3 font-mono tabular-nums">{formatNaira(tx.amount)}</td>
-                      <td className="px-5 py-3 font-mono tabular-nums text-[#EA580C]">{formatNaira(tx.commissionAmount || 0)}</td>
+                      <td className="px-5 py-3 font-mono tabular-nums text-[#B45309]">{formatNaira(tx.commissionAmount || 0)}</td>
                       <td className="px-5 py-3 font-mono tabular-nums text-[#166534]">{formatNaira(tx.netAmount || 0)}</td>
                       <td className="px-5 py-3"><StatusLabel status={tx.status} /></td>
                     </tr>

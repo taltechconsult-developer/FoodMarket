@@ -2,14 +2,15 @@
 
 @theme {
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: "Fraunces", Georgia, Cambria, serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-market-green: #166534;
   --color-market-green-dark: #14532d;
   --color-market-green-soft: #ecfdf3;
-  --color-market-orange: #ea580c;
-  --color-market-orange-soft: #fff4ed;
+  --color-market-orange: #b45309;
+  --color-market-orange-soft: #fef4d6;
   --color-market-canvas: #f8f9f7;
   --color-market-surface: #ffffff;
   --color-market-border: #e4e7e2;
@@ -29,6 +30,12 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
+    font-optical-sizing: auto;
     text-wrap: balance;
   }
 

@@ -550,11 +550,11 @@ export function CheckoutPage({
               </a>
             </div>
           ) : (
-            <div className="bg-[#FFF4ED] border border-[#FED7AA] rounded-xl p-5 mb-6">
-              <p className="text-sm font-semibold text-[#9A3412] mb-1">
+            <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-5 mb-6">
+              <p className="text-sm font-semibold text-[#92400E] mb-1">
                 Awaiting payment confirmation
               </p>
-              <p className="text-xs text-[#9A3412] leading-relaxed">
+              <p className="text-xs text-[#92400E] leading-relaxed">
                 {confirmation.message ||
                   'Online Paystack checkout is not yet enabled on this server. You can complete this order via Direct Bank Transfer on WhatsApp or call our order desk.'}
               </p>

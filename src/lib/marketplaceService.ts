@@ -913,6 +913,67 @@ export async function adminUpdateSellerStatus(sellerId: string, status: SellerSt
   }
 }
 
+export async function adminSaveSeller(
+  seller: SellerProfile,
+  syncProductNames = false,
+): Promise<void> {
+  const ref = doc(db, 'sellers', seller.id);
+  const cleanName = seller.businessName.trim().slice(0, 120);
+  const cleanSlug = slugify(cleanName) || seller.slug;
+  const payload: Record<string, unknown> = {
+    ownerId: seller.ownerId,
+    businessName: cleanName,
+    slug: cleanSlug.slice(0, 120),
+    description: (seller.description || '').trim().slice(0, 600),
+    city: seller.city.trim().slice(0, 80),
+    state: seller.state.trim().slice(0, 80),
+    deliveryFee: Math.max(0, Math.min(500000, Math.round(Number(seller.deliveryFee) || 0))),
+    deliveryPolicy: (seller.deliveryPolicy || '').trim().slice(0, 400),
+    status: seller.status,
+    rating: Math.max(0, Math.min(5, Number(seller.rating) || 0)),
+    reviewCount: Math.max(0, Math.min(1000000, Math.round(Number(seller.reviewCount) || 0))),
+    isDemo: Boolean(seller.isDemo),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, payload);
+    } else {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+
+    if (syncProductNames) {
+      const prodSnap = await getDocs(
+        query(collection(db, 'products'), where('sellerId', '==', seller.id), limit(150)),
+      );
+      if (!prodSnap.empty) {
+        const batch = writeBatch(db);
+        for (const pDoc of prodSnap.docs) {
+          batch.update(pDoc.ref, {
+            sellerName: cleanName,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    }
+
+    await writeAuditLog(
+      'SELLER_EDIT',
+      'seller',
+      seller.id,
+      `Updated vendor ${cleanName} (${seller.status}, demo=${Boolean(seller.isDemo)})`,
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `sellers/${seller.id}`);
+  }
+}
+
 export async function adminUpdateProduct(
   productId: string,
   updates: Partial<{ status: ProductStatus; featured: boolean; isSpecialOffer: boolean }>,
@@ -1155,13 +1216,50 @@ export async function adminUpdateRefundStatus(
   }
 }
 
-export async function seedDemoMarketplaceData(): Promise<void> {
+export async function seedDemoMarketplaceData(): Promise<{
+  addedSettings: boolean;
+  addedCategories: number;
+  addedSellers: number;
+  addedProducts: number;
+  addedPromos: number;
+  skipped: number;
+}> {
+  const [settingsSnap, catsSnap, sellersSnap, prodsSnap, promosSnap] = await Promise.all([
+    getDoc(doc(db, 'settings', 'platform')),
+    getDocs(query(collection(db, 'categories'), limit(100))),
+    getDocs(query(collection(db, 'sellers'), limit(100))),
+    getDocs(query(collection(db, 'products'), limit(200))),
+    getDocs(query(collection(db, 'promoCodes'), limit(100))),
+  ]);
+
+  const existingCatIds = new Set(catsSnap.docs.map((d) => d.id));
+  const existingSellerIds = new Set(sellersSnap.docs.map((d) => d.id));
+  const existingProdIds = new Set(prodsSnap.docs.map((d) => d.id));
+  const existingPromoIds = new Set(promosSnap.docs.map((d) => d.id));
+
   const batch = writeBatch(db);
-  batch.set(doc(db, 'settings', 'platform'), {
-    ...DEFAULT_PLATFORM_SETTINGS,
-    updatedAt: serverTimestamp(),
-  });
+  let addedSettings = false;
+  let addedCategories = 0;
+  let addedSellers = 0;
+  let addedProducts = 0;
+  let addedPromos = 0;
+  let skipped = 0;
+
+  if (!settingsSnap.exists()) {
+    batch.set(doc(db, 'settings', 'platform'), {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      updatedAt: serverTimestamp(),
+    });
+    addedSettings = true;
+  } else {
+    skipped += 1;
+  }
+
   for (const cat of INITIAL_CATEGORIES) {
+    if (existingCatIds.has(cat.id)) {
+      skipped += 1;
+      continue;
+    }
     batch.set(doc(db, 'categories', cat.id), {
       name: cat.name,
       slug: cat.slug,
@@ -1169,8 +1267,14 @@ export async function seedDemoMarketplaceData(): Promise<void> {
       imageUrl: cat.imageUrl,
       sortOrder: cat.sortOrder,
     });
+    addedCategories += 1;
   }
+
   for (const s of DEMO_SELLERS) {
+    if (existingSellerIds.has(s.id)) {
+      skipped += 1;
+      continue;
+    }
     batch.set(doc(db, 'sellers', s.id), {
       ownerId: s.ownerId,
       businessName: s.businessName,
@@ -1187,8 +1291,14 @@ export async function seedDemoMarketplaceData(): Promise<void> {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    addedSellers += 1;
   }
+
   for (const p of DEMO_PRODUCTS) {
+    if (existingProdIds.has(p.id)) {
+      skipped += 1;
+      continue;
+    }
     batch.set(doc(db, 'products', p.id), {
       sellerId: p.sellerId,
       sellerName: p.sellerName,
@@ -1216,8 +1326,14 @@ export async function seedDemoMarketplaceData(): Promise<void> {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    addedProducts += 1;
   }
+
   for (const promo of DEMO_PROMO_CODES) {
+    if (existingPromoIds.has(promo.id)) {
+      skipped += 1;
+      continue;
+    }
     batch.set(doc(db, 'promoCodes', promo.id), {
       code: promo.code,
       discountType: promo.discountType,
@@ -1226,13 +1342,25 @@ export async function seedDemoMarketplaceData(): Promise<void> {
       active: promo.active,
       description: promo.description,
     });
+    addedPromos += 1;
   }
-  try {
-    await batch.commit();
-    await writeAuditLog('SEED_DEMO', 'marketplace', 'global', 'Seeded 12 categories, 3 demo vendors, 15 uniquely photographed Nigerian foodstuff products, and 2 promo codes.');
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'seed_demo');
+
+  const totalAdded = (addedSettings ? 1 : 0) + addedCategories + addedSellers + addedProducts + addedPromos;
+  if (totalAdded > 0) {
+    try {
+      await batch.commit();
+      await writeAuditLog(
+        'SEED_MISSING',
+        'marketplace',
+        'global',
+        `Added ${addedCategories} categories, ${addedSellers} sellers, ${addedProducts} products, and ${addedPromos} promos (kept ${skipped} existing records untouched).`,
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'seed_demo');
+    }
   }
+
+  return { addedSettings, addedCategories, addedSellers, addedProducts, addedPromos, skipped };
 }
 
 // ---- Promo Codes ----

@@ -836,7 +836,7 @@ export const DEMO_PRODUCTS: Product[] = [
   {
     id: 'demo-prod-seasoning-mix',
     sellerId: 'demo-seller-edo-oils',
-    sellerName: 'Bini Pure Oils & Produce',
+    sellerName: 'Bini Pure Oils & Spices',
     categoryId: 'spices-seasonings',
     categoryName: 'Spices & Seasonings',
     name: 'Seasoning Cubes & Nigerian Spice Set',

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Search, ShoppingCart, User, X } from 'lucide-react';
 import { isSafeUrl } from '../lib/constants.ts';
 import type { AppRoute, UserProfile } from '../types/marketplace.ts';
 
@@ -23,6 +23,7 @@ export function Navbar({
   onOpenCart,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState('');
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -38,11 +39,17 @@ export function Navbar({
     onNavigate(next);
   };
 
+  const handleHeaderSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setMobileOpen(false);
+    onNavigate({ page: 'shop', search: headerSearch.trim() || undefined });
+  };
+
   const navLinkClass = (active: boolean) =>
     `relative text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 py-1 ${
       active
         ? 'text-[#166534] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[#166534] after:rounded-full'
-        : 'text-[#526056] hover:text-[#142018]'
+        : 'text-[#3F4E44] hover:text-[#166534]'
     }`;
 
   const accountRoute: AppRoute = !userProfile
@@ -62,15 +69,15 @@ export function Navbar({
         : 'Account';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E4E7E2]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+    <header className="sticky top-0 z-40 bg-[#FCFDF9]/95 backdrop-blur-md border-b border-[#E6EBE1]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-4 lg:gap-6">
         <button
           type="button"
           onClick={() => go({ page: 'home' })}
-          className="inline-flex items-center gap-2.5 font-display text-[1.3rem] font-bold tracking-[-0.02em] text-[#14532D] whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 font-display text-[1.25rem] font-bold tracking-[-0.02em] text-[#14532D] whitespace-nowrap shrink-0"
         >
           {logoUrl && isSafeUrl(logoUrl) && (
-            <span className="w-8 h-8 rounded-lg overflow-hidden bg-[#14532D] shrink-0 block">
+            <span className="w-8 h-8 rounded-full overflow-hidden bg-[#14532D] shrink-0 block ring-1 ring-[#D4E2CE]">
               <img
                 src={logoUrl}
                 alt=""
@@ -83,7 +90,14 @@ export function Navbar({
           <span>{brandName}</span>
         </button>
 
-        <nav className="hidden md:flex items-center gap-7" aria-label="Primary">
+        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary">
+          <button
+            type="button"
+            onClick={() => go({ page: 'home' })}
+            className={navLinkClass(route.page === 'home')}
+          >
+            Home
+          </button>
           <button
             type="button"
             onClick={() => go({ page: 'shop' })}
@@ -111,24 +125,65 @@ export function Navbar({
           </button>
           <button
             type="button"
-            onClick={() => go(accountRoute)}
-            className={navLinkClass(
-              route.page === 'auth' ||
-                route.page === 'customer-dashboard' ||
-                route.page === 'admin-dashboard',
-            )}
+            onClick={() => go({ page: 'info', slug: 'about' })}
+            className={navLinkClass(route.page === 'info' && route.slug === 'about')}
           >
-            {accountLabel}
+            About
+          </button>
+          <button
+            type="button"
+            onClick={() => go({ page: 'info', slug: 'contact' })}
+            className={navLinkClass(route.page === 'info' && route.slug === 'contact')}
+          >
+            Contact
           </button>
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <form
+            onSubmit={handleHeaderSearch}
+            className="hidden sm:flex items-center bg-[#F1F4EC] border border-[#E3E8DC] rounded-full px-3.5 py-1.5 w-44 md:w-52 focus-within:bg-white focus-within:border-[#166534] transition-colors"
+          >
+            <input
+              type="text"
+              value={headerSearch}
+              onChange={(e) => setHeaderSearch(e.target.value)}
+              placeholder="Search products..."
+              aria-label="Search products"
+              className="w-full text-xs bg-transparent text-[#142018] placeholder:text-[#6E7A71] focus:outline-none"
+            />
+            <button
+              type="submit"
+              aria-label="Submit search"
+              className="text-[#526056] hover:text-[#166534] ml-1.5 shrink-0"
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={() => go(accountRoute)}
+            aria-label={accountLabel}
+            title={accountLabel}
+            className={`hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors ${
+              route.page === 'auth' ||
+              route.page === 'customer-dashboard' ||
+              route.page === 'admin-dashboard'
+                ? 'border-[#166534] bg-[#ECFDF3] text-[#166534]'
+                : 'border-[#E0E6DA] bg-white text-[#3F4E44] hover:border-[#166534] hover:text-[#166534]'
+            }`}
+          >
+            <User className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             onClick={onOpenCart}
-            className="px-4 py-2 text-sm font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D] active:scale-[0.99] transition-all duration-150 whitespace-nowrap shrink-0 tabular-nums"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#166534] rounded-full hover:bg-[#14532D] active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0 tabular-nums shadow-[0_6px_16px_-8px_rgba(22,101,52,0.65)]"
           >
-            {cartCount > 0 ? `Cart (${cartCount})` : 'Cart'}
+            <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span>Cart ({cartCount})</span>
           </button>
 
           <button
@@ -136,7 +191,7 @@ export function Navbar({
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden p-2 text-[#142018] rounded-lg hover:bg-[#F2F4F0] transition-colors"
+            className="lg:hidden p-2 text-[#142018] rounded-full hover:bg-[#EEF2E8] transition-colors"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -144,7 +199,31 @@ export function Navbar({
       </div>
 
       {mobileOpen && (
-        <nav className="md:hidden border-t border-[#E4E7E2] bg-white px-4 py-3 flex flex-col gap-1 animate-fm-fade-in" aria-label="Mobile">
+        <nav className="lg:hidden border-t border-[#E6EBE1] bg-white px-4 py-3 flex flex-col gap-1 animate-fm-fade-in" aria-label="Mobile">
+          <form
+            onSubmit={handleHeaderSearch}
+            className="sm:hidden flex items-center bg-[#F1F4EC] border border-[#E3E8DC] rounded-full px-3.5 py-2 mb-2"
+          >
+            <input
+              type="text"
+              value={headerSearch}
+              onChange={(e) => setHeaderSearch(e.target.value)}
+              placeholder="Search Ofada rice, palm oil, crayfish..."
+              aria-label="Search products"
+              className="w-full text-xs bg-transparent text-[#142018] placeholder:text-[#6E7A71] focus:outline-none"
+            />
+            <button type="submit" aria-label="Submit search" className="text-[#166534] ml-2">
+              <Search className="w-4 h-4" />
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={() => go({ page: 'home' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Home
+          </button>
           <button
             type="button"
             onClick={() => go({ page: 'shop' })}
@@ -170,6 +249,20 @@ export function Navbar({
           </button>
           <button
             type="button"
+            onClick={() => go({ page: 'info', slug: 'about' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            About
+          </button>
+          <button
+            type="button"
+            onClick={() => go({ page: 'info', slug: 'contact' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Contact
+          </button>
+          <button
+            type="button"
             onClick={() => go(accountRoute)}
             className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
           >
@@ -179,7 +272,7 @@ export function Navbar({
             <button
               type="button"
               onClick={() => go({ page: 'customer-dashboard', tab: 'orders' })}
-              className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#526056] rounded-lg hover:bg-[#F2F4F0]"
+              className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
             >
               My orders
             </button>

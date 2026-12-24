@@ -400,7 +400,7 @@ export function CustomerDashboard({
                             <button
                               type="button"
                               onClick={() => setRefundTarget(sub)}
-                              className="text-xs font-medium text-[#EA580C] hover:underline"
+                              className="text-xs font-medium text-[#B45309] hover:underline"
                             >
                               Request refund
                             </button>
@@ -602,7 +602,7 @@ export function CustomerDashboard({
               placeholder="Describe the issue (e.g. damaged packaging, wrong weight, missing item)..."
               className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
             />
-            <button type="submit" className="w-full py-2.5 text-sm font-medium text-white bg-[#EA580C] rounded-lg">
+            <button type="submit" className="w-full py-2.5 text-sm font-medium text-white bg-[#166534] hover:bg-[#14532D] transition-colors rounded-lg">
               Submit request
             </button>
           </form>

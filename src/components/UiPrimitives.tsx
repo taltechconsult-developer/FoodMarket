@@ -131,10 +131,10 @@ export function ProductCard({
             type="button"
             aria-label={isSaved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
             onClick={() => onToggleSave(product.id)}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 border border-[#E4E7E2]/80 text-[#142018] hover:border-[#EA580C] hover:scale-105 active:scale-90 flex items-center justify-center transition-all duration-150"
+            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 border border-[#E4E7E2]/80 text-[#142018] hover:border-[#166534] hover:scale-105 active:scale-90 flex items-center justify-center transition-all duration-150"
           >
             <Heart
-              className={`w-4 h-4 transition-transform duration-150 ${isSaved ? 'fill-[#EA580C] text-[#EA580C] scale-110' : 'text-[#526056]'}`}
+              className={`w-4 h-4 transition-transform duration-150 ${isSaved ? 'fill-[#166534] text-[#166534] scale-110' : 'text-[#526056]'}`}
             />
           </button>
         )}
@@ -144,7 +144,7 @@ export function ProductCard({
         <div className="flex items-center justify-between gap-2 text-xs text-[#6B776F] mb-1.5">
           <span className="truncate">{product.categoryName}</span>
           <span className="flex items-center gap-1 shrink-0 tabular-nums text-[#142018] font-medium">
-            <Star className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C]" />
+            <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
             {product.rating.toFixed(1)}
           </span>
         </div>
@@ -244,7 +244,7 @@ export function KpiMetric({
           accent === 'green'
             ? 'text-[#166534]'
             : accent === 'orange'
-              ? 'text-[#EA580C]'
+              ? 'text-[#B45309]'
               : 'text-[#142018]'
         }`}
       >

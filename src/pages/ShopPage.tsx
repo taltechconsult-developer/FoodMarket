@@ -174,7 +174,7 @@ export function ShopPage({
           onClick={() => setSpecialOnly((prev) => !prev)}
           className={`px-3.5 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
             specialOnly
-              ? 'bg-[#EA580C] text-white'
+              ? 'bg-[#FBC53B] text-[#142018]'
               : 'bg-white border border-[#E4E7E2] text-[#526056] hover:text-[#142018] hover:border-[#CFD6CB]'
           }`}
         >

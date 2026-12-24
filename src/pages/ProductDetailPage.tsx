@@ -136,7 +136,7 @@ export function ProductDetailPage({
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-3 text-sm">
             <span className="inline-flex items-center gap-1 text-[#142018] font-medium tabular-nums">
-              <Star className="w-4 h-4 fill-[#EA580C] text-[#EA580C]" />
+              <Star className="w-4 h-4 fill-[#F59E0B] text-[#F59E0B]" />
               {product.rating.toFixed(1)}
             </span>
             <span className="text-[#8A968D]" aria-hidden="true">·</span>
@@ -262,9 +262,9 @@ export function ProductDetailPage({
               type="button"
               aria-label={isSaved ? 'Remove from saved items' : 'Save item'}
               onClick={() => onToggleSave(product.id)}
-              className="p-3 border border-[#D4DAD0] rounded-lg hover:border-[#EA580C] transition-colors"
+              className="p-3 border border-[#D4DAD0] rounded-lg hover:border-[#166534] transition-colors"
             >
-              <Heart className={`w-4 h-4 ${isSaved ? 'fill-[#EA580C] text-[#EA580C]' : 'text-[#526056]'}`} />
+              <Heart className={`w-4 h-4 ${isSaved ? 'fill-[#166534] text-[#166534]' : 'text-[#526056]'}`} />
             </button>
           </div>
 
@@ -330,7 +330,7 @@ export function ProductDetailPage({
                     </div>
                     <div className="flex items-center gap-0.5 mb-2">
                       {Array.from({ length: rev.rating }).map((_, idx) => (
-                        <Star key={idx} className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C]" />
+                        <Star key={idx} className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                       ))}
                     </div>
                     <p className="text-sm text-[#3F4D43] leading-relaxed">{rev.comment}</p>

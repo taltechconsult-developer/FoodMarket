@@ -114,7 +114,7 @@ export function VendorStorePage({
             <div>
               <p className="text-xs text-[#6B776F]">Rating</p>
               <p className="font-medium text-[#142018] inline-flex items-center gap-1 mt-0.5 tabular-nums">
-                <Star className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C]" />
+                <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
                 {seller.rating.toFixed(1)} ({seller.reviewCount})
               </p>
             </div>
