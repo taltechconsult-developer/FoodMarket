@@ -88,6 +88,8 @@ export function formatAuthError(error: unknown): string {
       return 'Google sign-in was cancelled. Please try again.';
     case 'auth/popup-blocked':
       return 'Popup was blocked by your browser. Please allow popups and try again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for sign-in yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection and try again.';
     default:

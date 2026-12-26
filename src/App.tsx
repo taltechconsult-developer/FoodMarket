@@ -706,6 +706,7 @@ export default function App() {
           userProfile={userProfile}
           onNavigate={navigate}
           onOpenCart={() => setCartDrawerOpen(true)}
+          onSignOut={handleSignOut}
         />
 
         {unverifiedUser && route.page !== 'auth' && route.page !== 'customer-dashboard' && route.page !== 'seller-dashboard' && (
