@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Heart, Minus, Plus, ShieldCheck, Star, Store, Truck } from 'lucide-react';
+import { Check, ChevronRight, Copy, Heart, MessageCircle, Minus, Plus, ShieldCheck, Star, Store, Truck } from 'lucide-react';
 import { formatDate, formatNaira, getEffectiveUnitPrice } from '../lib/constants.ts';
 import { listProductReviews, submitProductReview } from '../lib/marketplaceService.ts';
 import type { AppRoute, Product, Review, SellerProfile, UserProfile } from '../types/marketplace.ts';
@@ -41,6 +41,22 @@ export function ProductDetailPage({
   const [comment, setComment] = useState('');
   const [reviewMessage, setReviewMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const shareUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/product/${encodeURIComponent(product.id)}`
+    : '';
+  const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
+    `${product.name} (${product.unit}) — ${formatNaira(product.price)} on FoodMarket:\n${shareUrl}`,
+  )}`;
+
+  const handleCopyLink = () => {
+    if (!shareUrl) return;
+    void navigator.clipboard?.writeText(shareUrl).then(() => {
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1800);
+    });
+  };
 
   // Reset selected quantity cleanly whenever navigating between products.
   useEffect(() => {
@@ -268,6 +284,35 @@ export function ProductDetailPage({
             </button>
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <a
+              href={whatsappShareHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#166534] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7] transition-colors"
+            >
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              Share on WhatsApp
+            </a>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#526056] bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg hover:border-[#166534] hover:text-[#166534] transition-colors"
+            >
+              {linkCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#166534]" />
+                  Link copied
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy link
+                </>
+              )}
+            </button>
+          </div>
+
           <div className="mt-5 space-y-2 text-xs text-[#526056]">
             <p className="flex items-center gap-2">
               <Truck className="w-4 h-4 text-[#166534] shrink-0" />
@@ -275,7 +320,7 @@ export function ProductDetailPage({
             </p>
             <p className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" />
-              Paystack-protected checkout — order verified server-side before fulfillment.
+              Direct Bank Transfer or Paystack-protected checkout — order confirmed before dispatch.
             </p>
           </div>
 

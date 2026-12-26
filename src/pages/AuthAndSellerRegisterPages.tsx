@@ -163,6 +163,15 @@ export function AuthPage({
             >
               Customer dashboard
             </button>
+            {userProfile.role === 'seller' && (
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'seller-dashboard' })}
+                className="px-5 py-2.5 text-sm font-medium text-[#142018] bg-[#F2F4F0] rounded-lg hover:bg-[#E4E7E2] transition-colors"
+              >
+                Seller dashboard
+              </button>
+            )}
             {userProfile.role === 'admin' && (
               <button
                 type="button"

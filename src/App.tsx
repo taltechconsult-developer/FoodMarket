@@ -32,8 +32,10 @@ import {
   listMarketPrices,
   listPromoCodes,
   listUserAddresses,
+  subscribeApprovedSellers,
   syncUserProfile,
 } from './lib/marketplaceService.ts';
+import { getRouteTitle, routeToUrl, urlToRoute } from './lib/router.ts';
 import type {
   AppRoute,
   CartItem,
@@ -59,6 +61,8 @@ import { ProductDetailPage } from './pages/ProductDetailPage.tsx';
 import { CategoriesPage, InfoPage, VendorStorePage } from './pages/InfoAndVendorPages.tsx';
 import { CartPage, CheckoutPage } from './pages/CartAndCheckoutPages.tsx';
 import { AuthPage, SellerRegisterPage, type UnverifiedAuthUser } from './pages/AuthAndSellerRegisterPages.tsx';
+import { BulkQuotePage } from './pages/BulkQuotePage.tsx';
+import { TrackOrderPage } from './pages/TrackOrderPage.tsx';
 import { CustomerDashboard } from './pages/CustomerDashboard.tsx';
 import { SellerDashboard } from './pages/SellerDashboard.tsx';
 import { AdminDashboard } from './pages/AdminDashboard.tsx';
@@ -68,7 +72,9 @@ const WELCOME_VIDEO_STORAGE_KEY = 'foodmarket_welcome_video_seen_v1';
 const WISHLIST_STORAGE_KEY = 'foodmarket_wishlist_v1';
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>({ page: 'home' });
+  const [route, setRoute] = useState<AppRoute>(() =>
+    urlToRoute(window.location.pathname, window.location.search),
+  );
   const [settings, setSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
   const [categories, setCategories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [products, setProducts] = useState<Product[]>(DEMO_PRODUCTS);
@@ -178,6 +184,13 @@ export default function App() {
     void refreshCatalog();
   }, []);
 
+  useEffect(() => {
+    const unsubscribe = subscribeApprovedSellers((liveSellers) => {
+      setSellers(liveSellers);
+    });
+    return () => unsubscribe();
+  }, []);
+
   const loadUserExtras = async (uid: string) => {
     const [sellerData, addrs, orders] = await Promise.all([
       getMySellerProfile(uid),
@@ -236,7 +249,29 @@ export default function App() {
     return unsub;
   }, []);
 
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(urlToRoute(window.location.pathname, window.location.search));
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    document.title = getRouteTitle(route, {
+      brandName: settings.brandName,
+      products,
+      sellers,
+    });
+  }, [route, settings.brandName, products, sellers]);
+
   const navigate = (next: AppRoute) => {
+    const nextUrl = routeToUrl(next);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(null, '', nextUrl);
+    }
     setRoute(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -508,6 +543,22 @@ export default function App() {
             onNavigate={navigate}
           />
         );
+      case 'bulk-orders':
+        return (
+          <BulkQuotePage
+            settings={settings}
+            userProfile={userProfile}
+            onNavigate={navigate}
+          />
+        );
+      case 'track-order':
+        return (
+          <TrackOrderPage
+            settings={settings}
+            initialOrderNumber={route.orderNumber}
+            onNavigate={navigate}
+          />
+        );
       case 'customer-dashboard':
         if (!authReady) return <div className="py-20 text-center text-sm text-[#526056]">Loading account...</div>;
         if (!userProfile) {
@@ -530,6 +581,7 @@ export default function App() {
         return (
           <CustomerDashboard
             userProfile={userProfile}
+            settings={settings}
             existingSeller={mySeller}
             savedAddresses={savedAddresses}
             products={products}

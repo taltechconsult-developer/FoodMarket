@@ -72,9 +72,9 @@ const WELCOME_SCENES: WelcomeScene[] = [
     motionClass: 'fm-kb-pan-right',
     eyebrow: 'Verified Multi-Vendor Market',
     headline: 'Trusted Lagos sellers in one checkout.',
-    caption: 'Secure Paystack payments, fair weights, and a 4-digit delivery PIN at your door.',
+    caption: 'Pay by Direct Bank Transfer or Paystack, with fair weights and a 4-digit delivery PIN.',
     voiceScript:
-      'Shop from verified Lagos sellers in one simple checkout, protected by Paystack and your personal 4-digit delivery PIN at your door.',
+      'Shop from verified Lagos sellers in one simple checkout, pay by Direct Bank Transfer or Paystack, and stay protected with your personal 4-digit delivery PIN at your door.',
     durationMs: 7500,
   },
   {
@@ -373,7 +373,7 @@ export function WelcomeVideoModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Widescreen Video Stage */}
-        <div className="relative aspect-[16/10] sm:aspect-video bg-[#0B150E] overflow-hidden select-none">
+        <div className="relative min-h-[285px] sm:min-h-0 sm:aspect-video bg-[#0B150E] overflow-hidden select-none">
           {/* Segmented story progress bar */}
           <div className="absolute top-3 left-3 right-3 z-20 flex items-center gap-1.5">
             {WELCOME_SCENES.map((item, idx) => {

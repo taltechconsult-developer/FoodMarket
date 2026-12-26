@@ -141,6 +141,8 @@ export interface Order {
   city: string;
   state: string;
   deliveryInstructions?: string;
+  deliveryDate?: string;
+  deliverySlot?: string;
   subtotal: number;
   deliveryFee: number;
   deliveryZone?: string;
@@ -152,9 +154,73 @@ export interface Order {
   paymentMethod: PaymentMethod;
   paymentReference: string;
   paymentStatus: PaymentStatus;
+  hasPaymentProof?: boolean;
+  paymentProofStatus?: 'none' | 'submitted' | 'approved' | 'rejected';
+  paymentProofNote?: string;
+  senderName?: string;
+  senderBank?: string;
+  transferRef?: string;
   status: OrderStatus;
   isDemo?: boolean;
   createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type PaymentProofStatus = 'submitted' | 'approved' | 'rejected';
+
+export interface PaymentProof {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  customerId: string;
+  imageDataUrl: string;
+  fileName?: string;
+  senderName?: string;
+  senderBank?: string;
+  transferRef?: string;
+  status: PaymentProofStatus;
+  adminNote?: string;
+  uploadedAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type BulkQuoteStatus = 'new' | 'reviewing' | 'quoted' | 'closed';
+
+export interface BulkQuote {
+  id: string;
+  quoteNumber: string;
+  contactName: string;
+  organization?: string;
+  phone: string;
+  email: string;
+  buyerType: 'household' | 'restaurant' | 'corporate' | 'event' | 'reseller';
+  preferredDate?: string;
+  deliveryArea: string;
+  itemsSummary: string;
+  notes?: string;
+  status: BulkQuoteStatus;
+  quotedAmount?: number;
+  adminNote?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface OrderTrackingSnapshot {
+  id: string;
+  orderNumber: string;
+  customerId: string;
+  firstName?: string;
+  city: string;
+  state: string;
+  deliveryDate?: string;
+  deliverySlot?: string;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paymentProofStatus?: 'none' | 'submitted' | 'approved' | 'rejected';
+  orderStatus: OrderStatus;
+  vendorCount: number;
+  itemCount: number;
+  total: number;
   updatedAt?: unknown;
 }
 
@@ -271,6 +337,9 @@ export interface PlatformSettings {
   freeDeliveryThreshold: number;
   deliveryPolicy: string;
   paystackMode: 'test' | 'live';
+  bankName?: string;
+  accountName?: string;
+  accountNumber?: string;
   updatedAt?: unknown;
 }
 
@@ -344,7 +413,9 @@ export type AppRoute =
   | { page: 'checkout' }
   | { page: 'auth' }
   | { page: 'seller-register' }
+  | { page: 'bulk-orders' }
+  | { page: 'track-order'; orderNumber?: string }
   | { page: 'customer-dashboard'; tab?: 'overview' | 'orders' | 'saved' | 'addresses' | 'notifications' | 'profile' }
   | { page: 'seller-dashboard'; tab?: 'overview' | 'products' | 'orders' | 'financials' | 'payouts' | 'notifications' | 'settings' }
-  | { page: 'admin-dashboard'; tab?: 'overview' | 'sellers' | 'products' | 'categories' | 'market-prices' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'reviews' | 'settings' | 'audit' }
+  | { page: 'admin-dashboard'; tab?: 'overview' | 'sellers' | 'products' | 'categories' | 'market-prices' | 'promos' | 'orders' | 'quotes' | 'financials' | 'payouts' | 'refunds' | 'reviews' | 'settings' | 'audit' }
   | { page: 'info'; slug: 'about' | 'contact' | 'faq' | 'terms' | 'privacy' | 'refund-policy' };

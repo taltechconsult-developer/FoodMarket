@@ -135,6 +135,8 @@
         "city": { "type": "string", "maxLength": 80 },
         "state": { "type": "string", "maxLength": 80 },
         "deliveryInstructions": { "type": "string", "maxLength": 400 },
+        "deliveryDate": { "type": "string", "maxLength": 20 },
+        "deliverySlot": { "type": "string", "maxLength": 80 },
         "subtotal": { "type": "number" },
         "deliveryFee": { "type": "number" },
         "deliveryZone": { "type": "string", "maxLength": 80 },
@@ -146,6 +148,12 @@
         "paymentMethod": { "type": "string", "enum": ["card", "bank_transfer", "paystack"] },
         "paymentReference": { "type": "string", "maxLength": 100 },
         "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+        "hasPaymentProof": { "type": "boolean" },
+        "paymentProofStatus": { "type": "string", "enum": ["none", "submitted", "approved", "rejected"] },
+        "paymentProofNote": { "type": "string", "maxLength": 300 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderBank": { "type": "string", "maxLength": 100 },
+        "transferRef": { "type": "string", "maxLength": 100 },
         "status": { "type": "string", "enum": ["pending", "confirmed", "processing", "completed", "cancelled", "disputed"] },
         "isDemo": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -292,6 +300,9 @@
         "freeDeliveryThreshold": { "type": "number" },
         "deliveryPolicy": { "type": "string", "maxLength": 800 },
         "paystackMode": { "type": "string", "enum": ["test", "live"] },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "accountName": { "type": "string", "maxLength": 120 },
+        "accountNumber": { "type": "string", "maxLength": 20 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["brandName", "commissionRate", "defaultDeliveryFee", "updatedAt"]
@@ -353,6 +364,72 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["itemType", "name", "measure", "category", "price", "updatedAt"]
+    },
+    "PaymentProof": {
+      "title": "PaymentProof",
+      "description": "Compressed bank transfer receipt uploaded by buyer for admin verification.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "imageDataUrl": { "type": "string", "maxLength": 400000 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderBank": { "type": "string", "maxLength": 100 },
+        "transferRef": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["submitted", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "orderNumber", "customerId", "imageDataUrl", "status", "uploadedAt", "updatedAt"]
+    },
+    "BulkQuote": {
+      "title": "BulkQuote",
+      "description": "Bulk, corporate, catering, or event quote request submitted by buyers.",
+      "type": "object",
+      "properties": {
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "organization": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "buyerType": { "type": "string", "enum": ["household", "restaurant", "corporate", "event", "reseller"] },
+        "preferredDate": { "type": "string", "maxLength": 20 },
+        "deliveryArea": { "type": "string", "maxLength": 160 },
+        "itemsSummary": { "type": "string", "maxLength": 2000 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["new", "reviewing", "quoted", "closed"] },
+        "quotedAmount": { "type": "number" },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quoteNumber", "contactName", "phone", "email", "buyerType", "deliveryArea", "itemsSummary", "status", "createdAt", "updatedAt"]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "PII-free order tracking snapshot keyed by OrderNumber + last 4 phone digits (non-listable).",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "firstName": { "type": "string", "maxLength": 60 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "deliveryDate": { "type": "string", "maxLength": 20 },
+        "deliverySlot": { "type": "string", "maxLength": 80 },
+        "paymentMethod": { "type": "string", "enum": ["card", "bank_transfer", "paystack"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed", "refunded"] },
+        "paymentProofStatus": { "type": "string", "enum": ["none", "submitted", "approved", "rejected"] },
+        "orderStatus": { "type": "string", "enum": ["pending", "confirmed", "processing", "completed", "cancelled", "disputed"] },
+        "vendorCount": { "type": "integer" },
+        "itemCount": { "type": "integer" },
+        "total": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerId", "city", "state", "paymentMethod", "paymentStatus", "orderStatus", "vendorCount", "itemCount", "total", "updatedAt"]
     }
   },
   "firestore": {
@@ -373,6 +450,9 @@
     "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Admin and financial audit logs" },
     "/promoCodes/{promoId}": { "schema": { "$ref": "#/entities/PromoCode" }, "description": "Discount voucher codes" },
     "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User in-app notifications" },
-    "/marketPrices/{itemId}": { "schema": { "$ref": "#/entities/MarketPrice" }, "description": "Live staple and bundle market prices" }
+    "/marketPrices/{itemId}": { "schema": { "$ref": "#/entities/MarketPrice" }, "description": "Live staple and bundle market prices" },
+    "/paymentProofs/{orderId}": { "schema": { "$ref": "#/entities/PaymentProof" }, "description": "Bank transfer payment receipt images isolated from order lists" },
+    "/bulkQuotes/{quoteId}": { "schema": { "$ref": "#/entities/BulkQuote" }, "description": "Bulk, corporate, and event quote inquiries" },
+    "/orderTracking/{trackingKey}": { "schema": { "$ref": "#/entities/OrderTracking" }, "description": "PII-free exact-lookup order tracking snapshots" }
   }
 }

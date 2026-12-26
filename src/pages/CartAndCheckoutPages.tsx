@@ -1,5 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Building2, Check, CheckCircle2, Copy, MessageCircle, Minus, Phone, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Copy,
+  MessageCircle,
+  Minus,
+  Phone,
+  Plus,
+  Printer,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import {
   LAGOS_CITIES,
   NIGERIAN_BANKS,
@@ -11,18 +26,47 @@ import {
   getDeliveryZone,
   getEffectiveUnitPrice,
 } from '../lib/constants.ts';
-import { createMultiVendorOrder } from '../lib/marketplaceService.ts';
+import { compressReceiptImage } from '../lib/imageCompress.ts';
+import { createMultiVendorOrder, uploadPaymentProof } from '../lib/marketplaceService.ts';
 import type {
   AppRoute,
   CartItem,
+  Order,
   PaymentMethod,
   PlatformSettings,
   PromoCode,
   SavedAddress,
   SellerProfile,
+  SubOrder,
   UserProfile,
 } from '../types/marketplace.ts';
+import { OrderReceiptModal } from '../components/OrderReceiptModal.tsx';
 import { SafeImage } from '../components/UiPrimitives.tsx';
+
+function getUpcomingDeliveryDates() {
+  const days: { value: string; label: string; isToday: boolean }[] = [];
+  const now = new Date();
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(now);
+    d.setDate(now.getDate() + i);
+    const iso = d.toISOString().split('T')[0];
+    const weekday = d.toLocaleDateString('en-NG', { weekday: 'short' });
+    const dayMonth = d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+    const prefix = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : weekday;
+    days.push({ value: iso, label: `${prefix} · ${dayMonth}`, isToday: i === 0 });
+  }
+  return days;
+}
+
+const DELIVERY_SLOTS_STANDARD = [
+  'Morning (8:00 AM – 12:00 PM)',
+  'Afternoon (12:00 PM – 4:00 PM)',
+  'Evening (4:00 PM – 7:00 PM)',
+];
+const DELIVERY_SLOTS_TODAY = [
+  'Same-Day Afternoon (2:00 PM – 6:00 PM)',
+  'Same-Day Evening (5:00 PM – 8:00 PM)',
+];
 
 function groupCartByVendor(
   cart: CartItem[],
@@ -354,17 +398,25 @@ export function CheckoutPage({
   const [state, setState] = useState(defaultAddr?.state || 'Lagos');
   const [city, setCity] = useState(defaultAddr?.city || 'Ikeja');
   const [instructions, setInstructions] = useState(defaultAddr?.instructions || '');
+  const deliveryDates = useMemo(() => getUpcomingDeliveryDates(), []);
+  const [deliveryDate, setDeliveryDate] = useState(deliveryDates[1]?.value || deliveryDates[0].value);
+  const [deliverySlot, setDeliverySlot] = useState(DELIVERY_SLOTS_STANDARD[0]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bank_transfer');
   const [senderName, setSenderName] = useState('');
   const [senderBank, setSenderBank] = useState('');
   const [transferRef, setTransferRef] = useState('');
+  const [proofPreview, setProofPreview] = useState<{ dataUrl: string; fileName: string; sizeBytes: number } | null>(null);
+  const [proofError, setProofError] = useState('');
+  const [uploadingConfirmProof, setUploadingConfirmProof] = useState(false);
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
   const [promoMessage, setPromoMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [copiedField, setCopiedField] = useState<'order' | 'ref' | null>(null);
+  const [copiedField, setCopiedField] = useState<'order' | 'ref' | 'acct' | 'amount' | null>(null);
   const [confirmation, setConfirmation] = useState<{
+    orderId: string;
     orderNumber: string;
     reference: string;
     mode: string;
@@ -373,14 +425,73 @@ export function CheckoutPage({
     total: number;
     vendorCount: number;
     customerName?: string;
+    customerPhone?: string;
     city?: string;
     state?: string;
+    deliveryDate?: string;
+    deliverySlot?: string;
     senderName?: string;
     senderBank?: string;
     enteredTransferRef?: string;
+    proofUploaded?: boolean;
+    receiptOrder?: Order;
+    receiptSubOrders?: SubOrder[];
   } | null>(null);
 
-  const copyText = (text: string, field: 'order' | 'ref') => {
+  const selectedDateMeta = deliveryDates.find((d) => d.value === deliveryDate);
+  const activeSlots = selectedDateMeta?.isToday ? DELIVERY_SLOTS_TODAY : DELIVERY_SLOTS_STANDARD;
+
+  const handleSelectDeliveryDate = (val: string) => {
+    setDeliveryDate(val);
+    const meta = deliveryDates.find((d) => d.value === val);
+    const nextSlots = meta?.isToday ? DELIVERY_SLOTS_TODAY : DELIVERY_SLOTS_STANDARD;
+    if (!nextSlots.includes(deliverySlot)) {
+      setDeliverySlot(nextSlots[0]);
+    }
+  };
+
+  const handleReceiptFileChange = async (file: File | undefined) => {
+    if (!file) return;
+    setProofError('');
+    try {
+      const compressed = await compressReceiptImage(file);
+      setProofPreview(compressed);
+    } catch (err) {
+      setProofError(err instanceof Error ? err.message : 'Could not process receipt image.');
+    }
+  };
+
+  const handleUploadProofOnConfirm = async (file: File | undefined) => {
+    if (!file || !confirmation || !userProfile) return;
+    setProofError('');
+    setUploadingConfirmProof(true);
+    try {
+      const compressed = await compressReceiptImage(file);
+      await uploadPaymentProof({
+        orderId: confirmation.orderId,
+        orderNumber: confirmation.orderNumber,
+        customerId: userProfile.uid,
+        customerPhone: confirmation.customerPhone || phone,
+        imageDataUrl: compressed.dataUrl,
+        fileName: compressed.fileName,
+        senderName: confirmation.senderName,
+        senderBank: confirmation.senderBank,
+        transferRef: confirmation.enteredTransferRef,
+      });
+      setConfirmation((prev) => (prev ? { ...prev, proofUploaded: true } : prev));
+    } catch (err) {
+      setProofError(err instanceof Error ? err.message : 'Could not upload receipt right now.');
+    } finally {
+      setUploadingConfirmProof(false);
+    }
+  };
+
+  const officialBankName = (settings.bankName || '').trim();
+  const officialAccountName = (settings.accountName || '').trim();
+  const officialAccountNumber = (settings.accountNumber || '').trim();
+  const hasOfficialBank = Boolean(officialBankName && officialAccountName && officialAccountNumber);
+
+  const copyText = (text: string, field: 'order' | 'ref' | 'acct' | 'amount') => {
     void navigator.clipboard?.writeText(text).then(() => {
       setCopiedField(field);
       window.setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 1800);
@@ -473,13 +584,63 @@ export function CheckoutPage({
                     Complete payment by Direct Bank Transfer
                   </p>
                   <p className="text-xs text-[#14532D]/90 leading-relaxed mt-1">
-                    No Paystack card required. Tap the WhatsApp button below to confirm our official bank account details before transferring, or to let our team verify a transfer you have already sent.
+                    {hasOfficialBank
+                      ? 'Transfer the exact order total to our official account below, include your payment reference in the narration, and confirm on WhatsApp for fast dispatch.'
+                      : 'No Paystack card required. Tap the WhatsApp button below to confirm our official bank account details before transferring, or to let our team verify a transfer you have already sent.'}
                   </p>
                 </div>
               </div>
 
+              {hasOfficialBank && (
+                <div className="bg-white border border-[#BBF7D0] rounded-xl p-4 space-y-2.5 text-xs">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#166534]">
+                    Official FoodMarket Transfer Account
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <p className="text-[#6B776F]">Bank</p>
+                      <p className="font-semibold text-[#142018] mt-0.5">{officialBankName}</p>
+                    </div>
+                    <div>
+                      <p className="text-[#6B776F]">Account name</p>
+                      <p className="font-semibold text-[#142018] mt-0.5">{officialAccountName}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 bg-[#F8F9F7] border border-[#E4E7E2] rounded-lg px-3 py-2">
+                      <div>
+                        <p className="text-[11px] text-[#6B776F]">Account number</p>
+                        <p className="font-mono text-sm font-bold text-[#142018] tracking-wide tabular-nums">{officialAccountNumber}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyText(officialAccountNumber, 'acct')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#166534] bg-white border border-[#BBF7D0] rounded-md hover:bg-[#ECFDF3] shrink-0"
+                        aria-label="Copy account number"
+                      >
+                        {copiedField === 'acct' ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy</>}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 bg-[#F8F9F7] border border-[#E4E7E2] rounded-lg px-3 py-2">
+                      <div>
+                        <p className="text-[11px] text-[#6B776F]">Exact amount</p>
+                        <p className="font-mono text-sm font-bold text-[#142018] tabular-nums">{formatNaira(confirmation.total)}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyText(String(Math.round(confirmation.total)), 'amount')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#166534] bg-white border border-[#BBF7D0] rounded-md hover:bg-[#ECFDF3] shrink-0"
+                        aria-label="Copy transfer amount"
+                      >
+                        {copiedField === 'amount' ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy</>}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <ol className="text-xs text-[#142018] space-y-1.5 pl-4 list-decimal">
-                <li>Confirm our verified FoodMarket account details on WhatsApp or by calling our order lines.</li>
+                {!hasOfficialBank && (
+                  <li>Confirm our verified FoodMarket account details on WhatsApp or by calling our order lines.</li>
+                )}
                 <li>Transfer the exact amount of <strong className="font-mono tabular-nums">{formatNaira(confirmation.total)}</strong> using reference <strong className="font-mono">{confirmation.reference}</strong>.</li>
                 <li>Send your transfer receipt or sender name so our team marks your order paid and dispatches your vendor sub-orders.</li>
               </ol>
@@ -508,7 +669,9 @@ export function CheckoutPage({
                       confirmation.senderBank ? `Sender bank: ${confirmation.senderBank}` : '',
                       confirmation.enteredTransferRef ? `Transfer reference: ${confirmation.enteredTransferRef}` : '',
                       ``,
-                      `Please confirm your official bank account details / verify my transfer.`,
+                      hasOfficialBank
+                        ? `Please verify my transfer to ${officialBankName} (${officialAccountNumber}).`
+                        : `Please confirm your official bank account details / verify my transfer.`,
                     ]
                       .filter((line) => line !== undefined)
                       .join('\n')
@@ -531,6 +694,41 @@ export function CheckoutPage({
                     {ORDER_PHONE_SECONDARY}
                   </a>
                 </div>
+              </div>
+
+              <div className="bg-white border border-[#BBF7D0] rounded-xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#14532D]">
+                      {confirmation.proofUploaded ? 'Transfer receipt uploaded' : 'Upload transfer receipt (recommended)'}
+                    </p>
+                    <p className="text-[11px] text-[#526056]">
+                      {confirmation.proofUploaded
+                        ? 'Our admin team has received your screenshot for quick verification.'
+                        : 'Attach a JPG/PNG screenshot of your transfer alert so our team can approve faster.'}
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#166534] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7] cursor-pointer shrink-0">
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploadingConfirmProof
+                      ? 'Uploading...'
+                      : confirmation.proofUploaded
+                        ? 'Replace receipt'
+                        : 'Upload receipt'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      disabled={uploadingConfirmProof}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        void handleUploadProofOnConfirm(f);
+                      }}
+                    />
+                  </label>
+                </div>
+                {proofError && <p className="text-[11px] text-[#B91C1C]">{proofError}</p>}
               </div>
 
               <p className="text-[11px] text-[#526056]">
@@ -561,7 +759,32 @@ export function CheckoutPage({
             </div>
           )}
 
+          {confirmation.deliveryDate && (
+            <p className="text-xs text-[#14532D] bg-[#F8F9F7] border border-[#E4E7E2] rounded-lg px-4 py-2.5 mb-5 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#166534] shrink-0" />
+              Scheduled delivery: <strong>{confirmation.deliveryDate}</strong>
+              {confirmation.deliverySlot ? ` · ${confirmation.deliverySlot}` : ''}
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-3">
+            {confirmation.receiptOrder && confirmation.receiptSubOrders && (
+              <button
+                type="button"
+                onClick={() => setShowReceiptModal(true)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7]"
+              >
+                <Printer className="w-4 h-4" />
+                View / Print Receipt
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: 'track-order', orderNumber: confirmation.orderNumber })}
+              className="px-5 py-2.5 text-sm font-medium text-[#142018] bg-[#F2F4F0] rounded-lg hover:bg-[#E4E7E2]"
+            >
+              Track order
+            </button>
             <button
               type="button"
               onClick={() => onNavigate({ page: 'customer-dashboard', tab: 'orders' })}
@@ -572,12 +795,21 @@ export function CheckoutPage({
             <button
               type="button"
               onClick={() => onNavigate({ page: 'shop' })}
-              className="px-5 py-2.5 text-sm font-medium text-[#142018] bg-[#F2F4F0] rounded-lg hover:bg-[#E4E7E2]"
+              className="px-5 py-2.5 text-sm font-medium text-[#142018] border border-[#D4DAD0] rounded-lg hover:bg-[#F8F9F7]"
             >
               Continue shopping
             </button>
           </div>
         </div>
+
+        {showReceiptModal && confirmation.receiptOrder && confirmation.receiptSubOrders && (
+          <OrderReceiptModal
+            order={confirmation.receiptOrder}
+            subOrders={confirmation.receiptSubOrders}
+            settings={settings}
+            onClose={() => setShowReceiptModal(false)}
+          />
+        )}
       </div>
     );
   }
@@ -750,6 +982,11 @@ export function CheckoutPage({
         city,
         state,
         deliveryInstructions: combinedInstructions,
+        deliveryDate,
+        deliverySlot,
+        senderName: paymentMethod === 'bank_transfer' ? cleanSenderName || undefined : undefined,
+        senderBank: paymentMethod === 'bank_transfer' ? cleanSenderBank || undefined : undefined,
+        transferRef: paymentMethod === 'bank_transfer' ? cleanTransferRef || undefined : undefined,
         paymentMethod,
         paymentReference,
         commissionRate: split.commissionRate,
@@ -764,8 +1001,84 @@ export function CheckoutPage({
         isDemo: cart.some((c) => c.product.isDemo),
       });
 
+      let proofUploaded = false;
+      if (paymentMethod === 'bank_transfer' && proofPreview) {
+        try {
+          await uploadPaymentProof({
+            orderId: created.orderId,
+            orderNumber: created.orderNumber,
+            customerId: userProfile.uid,
+            customerPhone: phone,
+            imageDataUrl: proofPreview.dataUrl,
+            fileName: proofPreview.fileName,
+            senderName: cleanSenderName || undefined,
+            senderBank: cleanSenderBank || undefined,
+            transferRef: cleanTransferRef || undefined,
+          });
+          proofUploaded = true;
+        } catch (proofErr) {
+          console.warn('Initial receipt upload deferred:', proofErr);
+        }
+      }
+
+      const receiptOrder: Order = {
+        id: created.orderId,
+        orderNumber: created.orderNumber,
+        customerId: userProfile.uid,
+        customerName,
+        customerEmail: email,
+        customerPhone: phone,
+        deliveryAddress: address,
+        city,
+        state,
+        deliveryInstructions: combinedInstructions,
+        deliveryDate,
+        deliverySlot,
+        subtotal: split.subtotal,
+        deliveryFee: split.deliveryFee,
+        deliveryZone: zone.label,
+        promoCode: summary.discountAmount > 0 ? appliedPromo?.code : undefined,
+        discountAmount: summary.discountAmount,
+        total: split.total,
+        commissionRate: split.commissionRate,
+        commissionTotal: split.commissionTotal,
+        paymentMethod,
+        paymentReference,
+        paymentStatus: 'pending',
+        hasPaymentProof: proofUploaded,
+        paymentProofStatus: proofUploaded ? 'submitted' : 'none',
+        senderName: cleanSenderName || undefined,
+        senderBank: cleanSenderBank || undefined,
+        transferRef: cleanTransferRef || undefined,
+        status: 'pending',
+        createdAt: new Date(),
+      };
+      const receiptSubOrders: SubOrder[] = split.vendorSubOrders.map((sub, i) => ({
+        id: `preview-${i}`,
+        orderId: created.orderId,
+        orderNumber: created.orderNumber,
+        customerId: userProfile.uid,
+        customerName,
+        customerPhone: phone,
+        deliveryAddress: address,
+        city,
+        sellerId: sub.sellerId,
+        sellerName: sub.sellerName,
+        subtotal: sub.subtotal,
+        deliveryFee: sub.deliveryFee,
+        grossAmount: sub.grossAmount,
+        commissionRate: sub.commissionRate,
+        commissionAmount: sub.commissionAmount,
+        netSellerAmount: sub.netSellerAmount,
+        paymentStatus: 'pending',
+        status: 'pending',
+        items: sub.items,
+        commissionRecorded: false,
+      }));
+
       onOrderCreated();
       setConfirmation({
+        orderId: created.orderId,
         orderNumber: created.orderNumber,
         reference: paymentReference,
         mode: initMode,
@@ -774,11 +1087,17 @@ export function CheckoutPage({
         total: split.total,
         vendorCount: split.vendorSubOrders.length,
         customerName,
+        customerPhone: phone,
         city,
         state,
+        deliveryDate,
+        deliverySlot,
         senderName: cleanSenderName || undefined,
         senderBank: cleanSenderBank || undefined,
         enteredTransferRef: cleanTransferRef || undefined,
+        proofUploaded,
+        receiptOrder,
+        receiptSubOrders,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to place order. Please review your details.');
@@ -923,13 +1242,52 @@ export function CheckoutPage({
               </div>
             </div>
 
+            <div className="pt-2 border-t border-[#ECEFE9] space-y-3">
+              <p className="text-xs font-semibold text-[#142018] flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-[#166534]" />
+                Choose delivery day &amp; time window
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {deliveryDates.map((d) => (
+                  <button
+                    key={d.value}
+                    type="button"
+                    onClick={() => handleSelectDeliveryDate(d.value)}
+                    className={`px-3 py-2 text-xs font-medium rounded-lg border text-left transition-colors ${
+                      deliveryDate === d.value
+                        ? 'border-[#166534] bg-[#ECFDF3] text-[#14532D]'
+                        : 'border-[#E4E7E2] bg-[#F8F9F7] text-[#3F4D43] hover:border-[#CFD6CB]'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {activeSlots.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => setDeliverySlot(slot)}
+                    className={`px-3 py-2 text-[11px] font-medium rounded-lg border text-left transition-colors ${
+                      deliverySlot === slot
+                        ? 'border-[#166534] bg-[#ECFDF3] text-[#14532D]'
+                        : 'border-[#E4E7E2] bg-white text-[#526056] hover:border-[#CFD6CB]'
+                    }`}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-[#526056] mb-1">Delivery instructions (optional)</label>
               <textarea
                 rows={2}
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
-                placeholder="Estate gate code, preferred delivery window, or landmark..."
+                placeholder="Estate gate code, landmark, or drop-off note..."
                 className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
               />
             </div>
@@ -987,18 +1345,54 @@ export function CheckoutPage({
                   <div className="text-xs text-[#526056] leading-relaxed">
                     <p className="font-semibold text-[#142018] mb-0.5">How Direct Bank Transfer works</p>
                     <p>
-                      Place your order first to get an order number and payment reference. Our order desk confirms our official bank account details on WhatsApp or via{' '}
-                      <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
-                        {ORDER_PHONE_PRIMARY}
-                      </a>{' '}
-                      /{' '}
-                      <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
-                        {ORDER_PHONE_SECONDARY}
-                      </a>{' '}
-                      before you transfer.
+                      {hasOfficialBank ? (
+                        <>
+                          Transfer your order total of{' '}
+                          <strong className="font-mono text-[#142018] tabular-nums">{formatNaira(summary.total)}</strong>{' '}
+                          to our official account below, then place your order to receive your payment reference for WhatsApp confirmation.
+                        </>
+                      ) : (
+                        <>
+                          Place your order first to get an order number and payment reference. Our order desk confirms our official bank account details on WhatsApp or via{' '}
+                          <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
+                            {ORDER_PHONE_PRIMARY}
+                          </a>{' '}
+                          /{' '}
+                          <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
+                            {ORDER_PHONE_SECONDARY}
+                          </a>{' '}
+                          before you transfer.
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
+
+                {hasOfficialBank && (
+                  <div className="bg-white border border-[#BBF7D0] rounded-lg p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <p className="text-[11px] text-[#6B776F]">Bank</p>
+                      <p className="font-semibold text-[#142018] mt-0.5">{officialBankName}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[#6B776F]">Account name</p>
+                      <p className="font-semibold text-[#142018] mt-0.5">{officialAccountName}</p>
+                    </div>
+                    <div className="sm:col-span-2 flex items-center justify-between gap-2 bg-[#ECFDF3]/70 border border-[#BBF7D0] rounded-md px-3 py-2">
+                      <div>
+                        <p className="text-[11px] text-[#14532D]">Account number</p>
+                        <p className="font-mono text-sm font-bold text-[#142018] tracking-wide tabular-nums">{officialAccountNumber}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyText(officialAccountNumber, 'acct')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#166534] bg-white border border-[#BBF7D0] rounded-md hover:bg-[#ECFDF3] shrink-0"
+                      >
+                        {copiedField === 'acct' ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy</>}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-[#E4E7E2]">
                   <div className="sm:col-span-2">
@@ -1036,6 +1430,45 @@ export function CheckoutPage({
                       placeholder="Optional — leave blank to auto-generate a reference"
                       className="w-full px-3 py-2 text-xs bg-white border border-[#D4DAD0] rounded-lg font-mono"
                     />
+                  </div>
+                  <div className="sm:col-span-2 pt-2 border-t border-[#E4E7E2]">
+                    <label className="block text-[11px] font-medium text-[#526056] mb-1.5">
+                      Attach transfer receipt screenshot (optional — JPG/PNG)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#166534] bg-white border border-[#BBF7D0] rounded-lg hover:bg-[#ECFDF3] cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        {proofPreview ? 'Change receipt' : 'Choose receipt image'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            void handleReceiptFileChange(f);
+                          }}
+                        />
+                      </label>
+                      {proofPreview && (
+                        <div className="flex items-center gap-2 text-xs text-[#14532D]">
+                          <img
+                            src={proofPreview.dataUrl}
+                            alt="Selected transfer receipt preview"
+                            className="w-10 h-10 object-cover rounded-md border border-[#BBF7D0]"
+                          />
+                          <span className="max-w-[180px] truncate font-medium">{proofPreview.fileName}</span>
+                          <button
+                            type="button"
+                            onClick={() => setProofPreview(null)}
+                            className="text-[#B91C1C] hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {proofError && <p className="text-[11px] text-[#B91C1C] mt-1">{proofError}</p>}
                   </div>
                 </div>
               </div>

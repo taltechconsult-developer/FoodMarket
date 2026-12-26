@@ -2,34 +2,35 @@ import type { Category, PlatformSettings, Product, SellerProfile } from '../type
 
 export const IMAGES = {
   logo: '/src/assets/images/foodmarket_logo_1797931956289.jpg',
-  hero: '/src/assets/images/hero_nigerian_market_1797929626329.jpg',
-  rice: '/src/assets/images/v2_ofada_rice_1798059235792.jpg',
-  foreignRice: '/src/assets/images/v2_foreign_rice_1798059239167.jpg',
-  localRice: '/src/assets/images/v2_local_rice_1798059236981.jpg',
-  garriBeans: '/src/assets/images/v2_ijebu_garri_1798059237446.jpg',
-  honeyBeans: '/src/assets/images/v2_honey_beans_1798059237395.jpg',
-  whiteBeans: '/src/assets/images/v2_white_beans_1798059251130.jpg',
-  oils: '/src/assets/images/v2_palm_oil_1798059252277.jpg',
-  groundnutOil: '/src/assets/images/v2_groundnut_oil_1798059251413.jpg',
-  egusiSeeds: '/src/assets/images/v2_egusi_seeds_1798059252877.jpg',
-  seafoodSpices: '/src/assets/images/v2_smoked_crayfish_1798059253209.jpg',
-  driedFish: '/src/assets/images/v2_dried_fish_1798059266531.jpg',
-  yamFlour: '/src/assets/images/v2_yam_flour_1798059264790.jpg',
-  semovitaFlour: '/src/assets/images/v2_semovita_1798059266255.jpg',
-  cassavaFlour: '/src/assets/images/v2_cassava_flour_1798059267187.jpg',
-  yamProduce: '/src/assets/images/v2_puna_yam_1798059267832.jpg',
-  instantNoodles: '/src/assets/images/prod_instant_noodles_1798059011135.jpg',
-  spaghettiPasta: '/src/assets/images/prod_spaghetti_pasta_1798059012343.jpg',
-  evaporatedMilk: '/src/assets/images/prod_evaporated_milk_1798059011822.jpg',
-  cocoaBeverage: '/src/assets/images/prod_cocoa_beverage_1798059010585.jpg',
-  breakfastCereal: '/src/assets/images/prod_breakfast_cereal_1798059024556.jpg',
-  cannedGoods: '/src/assets/images/prod_canned_goods_1798059026580.jpg',
-  seasoningSpices: '/src/assets/images/prod_seasoning_spices_1798059027123.jpg',
-  householdConsumables: '/src/assets/images/prod_household_consumables_1798059024728.jpg',
+  hero: '/assets/real/hero.jpg',
+  rice: '/assets/real/ofada_rice.jpg',
+  foreignRice: '/assets/real/foreign_rice.jpg',
+  localRice: '/assets/real/local_rice.jpg',
+  garriBeans: '/assets/real/ijebu_garri.jpg',
+  honeyBeans: '/assets/real/honey_beans.jpg',
+  whiteBeans: '/assets/real/white_beans.jpg',
+  oils: '/assets/real/palm_oil.jpg',
+  groundnutOil: '/assets/real/groundnut_oil.jpg',
+  egusiSeeds: '/assets/real/egusi_seeds.jpg',
+  seafoodSpices: '/assets/real/smoked_crayfish.jpg',
+  driedFish: '/assets/real/dried_fish.jpg',
+  yamFlour: '/assets/real/yam_flour.jpg',
+  semovitaFlour: '/assets/real/semovita.jpg',
+  cassavaFlour: '/assets/real/cassava_flour.jpg',
+  yamProduce: '/assets/real/puna_yam.jpg',
+  instantNoodles: '/assets/real/instant_noodles.jpg',
+  spaghettiPasta: '/assets/real/spaghetti_pasta.jpg',
+  evaporatedMilk: '/assets/real/evaporated_milk.jpg',
+  cocoaBeverage: '/assets/real/cocoa_beverage.jpg',
+  breakfastCereal: '/assets/real/breakfast_cereal.jpg',
+  cannedGoods: '/assets/real/canned_goods.jpg',
+  seasoningSpices: '/assets/real/seasoning_spices.jpg',
+  householdConsumables: '/assets/real/household_consumables.jpg',
 } as const;
 
 export const ORDER_PHONE_PRIMARY = '08070630514';
 export const ORDER_PHONE_SECONDARY = '08185124969';
+export const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbAC5GhG8l5JL5jSxa2Q';
 
 export const NIGERIAN_STATES = [
   'Lagos',
@@ -331,6 +332,9 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   deliveryPolicy:
     'Vendors arrange direct dispatch across Lagos within 24–48 hours of confirmed payment. Inspect perishables upon delivery and report issues within 12 hours.',
   paystackMode: 'test',
+  bankName: '',
+  accountName: '',
+  accountNumber: '',
 };
 
 export const INITIAL_CATEGORIES: Category[] = [

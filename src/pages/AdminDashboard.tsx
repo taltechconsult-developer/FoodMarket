@@ -8,12 +8,14 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { Database, Download, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
-import { IMAGES, formatDate, formatNaira } from '../lib/constants.ts';
+import { CheckCircle2, Database, Download, Eye, MessageCircle, Pencil, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { IMAGES, NIGERIAN_BANKS, formatDate, formatNaira } from '../lib/constants.ts';
 import {
   adminConfirmPaymentAndRecordCommission,
+  adminRejectPaymentProof,
   adminSaveProduct,
   adminSaveSeller,
+  adminUpdateBulkQuote,
   adminUpdatePayoutStatus,
   adminUpdateProduct,
   adminUpdateRefundStatus,
@@ -21,6 +23,8 @@ import {
   deleteProductDoc,
   deletePromoCode,
   downloadTransactionsCsv,
+  getPaymentProof,
+  listBulkQuotes,
   listMarketPrices,
   listOrderMessages,
   listPromoCodes,
@@ -35,12 +39,16 @@ import {
 import { MarketPricesEditor } from '../components/MarketPricesEditor.tsx';
 import { AdminProductEditModal } from '../components/AdminProductEditModal.tsx';
 import { AdminSellerEditModal } from '../components/AdminSellerEditModal.tsx';
+import { OrderReceiptModal } from '../components/OrderReceiptModal.tsx';
 import type {
   AuditLog,
+  BulkQuote,
+  BulkQuoteStatus,
   Category,
   MarketPriceItem,
   Order,
   OrderMessage,
+  PaymentProof,
   PayoutRequest,
   PlatformSettings,
   Product,
@@ -66,7 +74,7 @@ export function AdminDashboard({
   onSettingsUpdated: (next: PlatformSettings) => void;
   onCatalogUpdated: () => Promise<void>;
 }) {
-  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'market-prices' | 'promos' | 'orders' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
+  const [tab, setTab] = useState<'overview' | 'sellers' | 'products' | 'categories' | 'market-prices' | 'promos' | 'orders' | 'quotes' | 'financials' | 'payouts' | 'refunds' | 'settings' | 'audit'>('overview');
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -83,6 +91,10 @@ export function AdminDashboard({
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [marketPrices, setMarketPrices] = useState<MarketPriceItem[]>([]);
+  const [bulkQuotes, setBulkQuotes] = useState<BulkQuote[]>([]);
+  const [quoteDrafts, setQuoteDrafts] = useState<Record<string, { status: BulkQuoteStatus; quotedAmount: string; adminNote: string }>>({});
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [proofModal, setProofModal] = useState<{ order: Order; proof: PaymentProof | null; loading: boolean; rejectReason: string } | null>(null);
   const [paystackInfo, setPaystackInfo] = useState<{ paystackConfigured: boolean; paystackMode: string } | null>(null);
 
   // Category form
@@ -106,11 +118,16 @@ export function AdminDashboard({
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editingSeller, setEditingSeller] = useState<SellerProfile | null>(null);
   const [creatingSeller, setCreatingSeller] = useState(false);
+  const [bulkApproving, setBulkApproving] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
 
   // Platform settings form
   const [formSettings, setFormSettings] = useState<PlatformSettings>(settings);
+
+  useEffect(() => {
+    setFormSettings(settings);
+  }, [settings]);
 
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
@@ -126,13 +143,24 @@ export function AdminDashboard({
     });
   }, [products, productSearch, productCategoryFilter]);
 
+  const openProofModal = async (order: Order) => {
+    setProofModal({ order, proof: null, loading: true, rejectReason: '' });
+    try {
+      const proof = await getPaymentProof(order.id);
+      setProofModal({ order, proof, loading: false, rejectReason: '' });
+    } catch {
+      setProofModal({ order, proof: null, loading: false, rejectReason: '' });
+    }
+  };
+
   const loadWorkspace = async () => {
     setLoading(true);
     try {
-      const [data, promoList, priceList] = await Promise.all([
+      const [data, promoList, priceList, quotesList] = await Promise.all([
         loadAdminWorkspaceData(),
         listPromoCodes(),
         listMarketPrices(),
+        listBulkQuotes().catch(() => []),
       ]);
       setUsers(data.users);
       setSellers(data.sellers);
@@ -148,6 +176,19 @@ export function AdminDashboard({
       setAuditLogs(data.auditLogs);
       setPromos(promoList);
       setMarketPrices(priceList);
+      setBulkQuotes(quotesList);
+      setQuoteDrafts(
+        Object.fromEntries(
+          quotesList.map((q) => [
+            q.id,
+            {
+              status: q.status,
+              quotedAmount: q.quotedAmount !== undefined ? String(q.quotedAmount) : '',
+              adminNote: q.adminNote || '',
+            },
+          ]),
+        ),
+      );
       const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
       if (h) setPaystackInfo(h);
     } finally {
@@ -245,6 +286,7 @@ export function AdminDashboard({
             ['market-prices', 'Market prices'],
             ['promos', `Promos (${promos.length})`],
             ['orders', `Orders (${orders.length})`],
+            ['quotes', `Bulk quotes (${bulkQuotes.length})`],
             ['financials', 'Ledger'],
             ['payouts', `Payouts (${payouts.length})`],
             ['refunds', `Refunds (${refunds.length})`],
@@ -318,74 +360,127 @@ export function AdminDashboard({
             </div>
           )}
 
-          {tab === 'sellers' && (
-            <div className="mt-8 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E4E7E2] rounded-xl p-4">
-                <div>
-                  <h2 className="font-display text-base font-semibold text-[#142018]">
-                    Marketplace sellers ({sellers.length})
-                  </h2>
-                  <p className="text-xs text-[#526056] mt-0.5">
-                    Add new verified Lagos vendors, edit existing storefronts, or approve seller applications.
-                  </p>
+          {tab === 'sellers' && (() => {
+            const pendingSellers = sellers.filter((s) => s.status === 'pending');
+            return (
+              <div className="mt-8 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#E4E7E2] rounded-xl p-4">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-[#142018]">
+                      Marketplace sellers ({sellers.length})
+                    </h2>
+                    <p className="text-xs text-[#526056] mt-0.5">
+                      Add new verified Lagos vendors, edit existing storefronts, or approve seller applications. Approved vendors sync live to the Home page.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {pendingSellers.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={bulkApproving}
+                        onClick={async () => {
+                          setBulkApproving(true);
+                          try {
+                            await Promise.all(
+                              pendingSellers.map((ps) => adminUpdateSellerStatus(ps.id, 'approved')),
+                            );
+                            setFeedback(`Approved ${pendingSellers.length} pending vendor${pendingSellers.length === 1 ? '' : 's'}. Now live on Home page.`);
+                            await loadWorkspace();
+                            await onCatalogUpdated();
+                          } finally {
+                            setBulkApproving(false);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7] disabled:opacity-60 transition-colors whitespace-nowrap"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {bulkApproving
+                          ? 'Approving...'
+                          : `Approve all pending (${pendingSellers.length})`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSeller(null);
+                        setCreatingSeller(true);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add vendor
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingSeller(null);
-                    setCreatingSeller(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add vendor
-                </button>
-              </div>
 
-              {sellers.length === 0 ? (
-                <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">
-                  No seller records yet. Click “Add vendor” above or “Add missing starter items” to load sample Nigerian vendors.
-                </p>
-              ) : (
-                sellers.map((s) => {
-                  const priv = sellerPrivateMap[s.id];
-                  return (
-                    <article key={s.id} className="bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-3">
-                      <div className="flex flex-wrap justify-between gap-4 items-start">
-                        <div>
-                          <p className="text-base font-semibold text-[#142018]">
-                            {s.businessName} {s.isDemo ? '· Demo' : ''}
-                          </p>
-                          <p className="text-xs text-[#526056]">
-                            {s.city}, {s.state} · Delivery {formatNaira(s.deliveryFee)} · <StatusLabel status={s.status} />
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingSeller(s)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#166534] rounded-md hover:bg-[#14532D] transition-colors"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            Edit
-                          </button>
-                          {(['approved', 'rejected', 'suspended'] as const).map((status) => (
+                {sellers.length === 0 ? (
+                  <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">
+                    No seller records yet. Click “Add vendor” above or “Add missing starter items” to load sample Nigerian vendors.
+                  </p>
+                ) : (
+                  sellers.map((s) => {
+                    const priv = sellerPrivateMap[s.id];
+                    return (
+                      <article key={s.id} className="bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-3">
+                        <div className="flex flex-wrap justify-between gap-4 items-start">
+                          <div>
+                            <p className="text-base font-semibold text-[#142018]">
+                              {s.businessName} {s.isDemo ? '· Demo' : ''}
+                            </p>
+                            <p className="text-xs text-[#526056]">
+                              {s.city}, {s.state} · Delivery {formatNaira(s.deliveryFee)} · <StatusLabel status={s.status} />
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
                             <button
-                              key={status}
                               type="button"
-                              onClick={async () => {
-                                await adminUpdateSellerStatus(s.id, status);
-                                setFeedback(`${s.businessName} set to ${status}.`);
-                                await loadWorkspace();
-                                await onCatalogUpdated();
-                              }}
-                              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D4DAD0] hover:border-[#166534] capitalize"
+                              onClick={() => setEditingSeller(s)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#166534] rounded-md hover:bg-[#14532D] transition-colors"
                             >
-                              {status === 'approved' ? 'Approve' : status === 'rejected' ? 'Reject' : 'Suspend'}
+                              <Pencil className="w-3 h-3" />
+                              Edit
                             </button>
-                          ))}
+                            {(['approved', 'rejected', 'suspended'] as const).map((status) => {
+                              const isActive = s.status === status;
+                              const activeStyle =
+                                status === 'approved'
+                                  ? 'bg-[#ECFDF3] border-[#86EFAC] text-[#14532D] font-semibold'
+                                  : status === 'rejected'
+                                    ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C] font-semibold'
+                                    : 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309] font-semibold';
+                              return (
+                                <button
+                                  key={status}
+                                  type="button"
+                                  disabled={isActive}
+                                  onClick={async () => {
+                                    await adminUpdateSellerStatus(s.id, status);
+                                    setFeedback(`${s.businessName} set to ${status}.`);
+                                    await loadWorkspace();
+                                    await onCatalogUpdated();
+                                  }}
+                                  className={`px-3 py-1.5 text-xs rounded-md border transition-colors capitalize ${
+                                    isActive
+                                      ? `${activeStyle} cursor-default`
+                                      : 'font-medium border-[#D4DAD0] hover:border-[#166534]'
+                                  }`}
+                                >
+                                  {status === 'approved'
+                                    ? isActive
+                                      ? 'Approved'
+                                      : 'Approve'
+                                    : status === 'rejected'
+                                      ? isActive
+                                        ? 'Rejected'
+                                        : 'Reject'
+                                      : isActive
+                                        ? 'Suspended'
+                                        : 'Suspend'}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
                       {priv && (
                         <div className="pt-3 border-t border-[#ECEFE9] text-xs text-[#526056] grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <span>Contact: {priv.fullName} · {priv.phone}</span>
@@ -397,8 +492,9 @@ export function AdminDashboard({
                   );
                 })
               )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {tab === 'products' && (
             <div className="mt-8 space-y-4">
@@ -672,10 +768,35 @@ export function AdminDashboard({
                           <p className="text-xs text-[#526056]">
                             {o.customerName} ({o.customerEmail}) · Ref: {o.paymentReference} · {formatNaira(o.total)}
                           </p>
+                          {(o.deliveryDate || o.hasPaymentProof) && (
+                            <p className="text-[11px] text-[#14532D] mt-0.5">
+                              {o.deliveryDate ? `Scheduled: ${o.deliveryDate}${o.deliverySlot ? ` (${o.deliverySlot})` : ''}` : ''}
+                              {o.deliveryDate && o.hasPaymentProof ? ' · ' : ''}
+                              {o.hasPaymentProof ? `Receipt: ${o.paymentProofStatus || 'submitted'}` : ''}
+                            </p>
+                          )}
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2.5">
                           <StatusLabel status={o.paymentStatus} />
                           <StatusLabel status={o.status} />
+                          <button
+                            type="button"
+                            onClick={() => setReceiptOrder(o)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#142018] bg-[#F2F4F0] rounded-md hover:bg-[#E4E7E2]"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            Receipt
+                          </button>
+                          {o.hasPaymentProof && (
+                            <button
+                              type="button"
+                              onClick={() => void openProofModal(o)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-md hover:bg-[#DCFCE7]"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              View receipt
+                            </button>
+                          )}
                           {o.paymentStatus !== 'paid' && (
                             <button
                               type="button"
@@ -709,6 +830,132 @@ export function AdminDashboard({
                             </div>
                           </div>
                         ))}
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {tab === 'quotes' && (
+            <div className="mt-8 space-y-4">
+              {bulkQuotes.length === 0 ? (
+                <p className="bg-white border border-[#E4E7E2] rounded-xl p-8 text-sm text-[#526056]">
+                  No bulk, corporate, or event quote requests yet.
+                </p>
+              ) : (
+                bulkQuotes.map((q) => {
+                  const draft = quoteDrafts[q.id] || {
+                    status: q.status,
+                    quotedAmount: q.quotedAmount !== undefined ? String(q.quotedAmount) : '',
+                    adminNote: q.adminNote || '',
+                  };
+                  const cleanDigits = q.phone.replace(/\D/g, '');
+                  const waPhone = cleanDigits.startsWith('0') ? `234${cleanDigits.slice(1)}` : cleanDigits;
+                  return (
+                    <article key={q.id} className="bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="font-mono text-sm font-semibold text-[#142018]">
+                            {q.quoteNumber} · {q.contactName}
+                            {q.organization ? ` (${q.organization})` : ''}
+                          </p>
+                          <p className="text-xs text-[#526056] mt-0.5 capitalize">
+                            {q.buyerType} · {q.deliveryArea}
+                            {q.preferredDate ? ` · Target: ${q.preferredDate}` : ''} · {q.phone} · {q.email}
+                          </p>
+                        </div>
+                        <span className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide rounded-md bg-[#ECFDF3] text-[#14532D]">
+                          {q.status}
+                        </span>
+                      </div>
+
+                      <div className="bg-[#F8F9F7] border border-[#E4E7E2] rounded-lg p-3.5 text-xs text-[#142018] whitespace-pre-line">
+                        {q.itemsSummary}
+                        {q.notes ? <p className="mt-2 pt-2 border-t border-[#E4E7E2] text-[#526056]">Note: {q.notes}</p> : null}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] font-medium text-[#526056] mb-1">Status</label>
+                          <select
+                            value={draft.status}
+                            onChange={(e) =>
+                              setQuoteDrafts((prev) => ({
+                                ...prev,
+                                [q.id]: { ...draft, status: e.target.value as BulkQuoteStatus },
+                              }))
+                            }
+                            className="w-full px-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                          >
+                            <option value="new">New</option>
+                            <option value="reviewing">Reviewing</option>
+                            <option value="quoted">Quoted</option>
+                            <option value="closed">Closed</option>
+                          </select>
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] font-medium text-[#526056] mb-1">Quoted total (₦)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={draft.quotedAmount}
+                            onChange={(e) =>
+                              setQuoteDrafts((prev) => ({
+                                ...prev,
+                                [q.id]: { ...draft, quotedAmount: e.target.value },
+                              }))
+                            }
+                            placeholder="Optional"
+                            className="w-full px-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums"
+                          />
+                        </div>
+                        <div className="sm:col-span-6">
+                          <label className="block text-[11px] font-medium text-[#526056] mb-1">Internal / reply note</label>
+                          <input
+                            value={draft.adminNote}
+                            onChange={(e) =>
+                              setQuoteDrafts((prev) => ({
+                                ...prev,
+                                [q.id]: { ...draft, adminNote: e.target.value },
+                              }))
+                            }
+                            placeholder="Pricing summary, delivery van fee, availability..."
+                            className="w-full px-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminUpdateBulkQuote(q.id, {
+                              status: draft.status,
+                              ...(draft.quotedAmount !== '' ? { quotedAmount: Number(draft.quotedAmount) } : {}),
+                              adminNote: draft.adminNote,
+                            });
+                            setFeedback(`Updated quote ${q.quoteNumber}.`);
+                            await loadWorkspace();
+                          }}
+                          className="px-4 py-2 text-xs font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D]"
+                        >
+                          Save quote update
+                        </button>
+                        {waPhone && (
+                          <a
+                            href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
+                              `Hello ${q.contactName}, regarding your ${settings.brandName} bulk quote (${q.quoteNumber})${draft.quotedAmount ? ` — our total quote is ${formatNaira(Number(draft.quotedAmount))}` : ''}. ${draft.adminNote}`,
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7]"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            Reply on WhatsApp
+                          </a>
+                        )}
                       </div>
                     </article>
                   );
@@ -836,20 +1083,43 @@ export function AdminDashboard({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await savePlatformSettings({
-                  brandName: formSettings.brandName,
-                  ...(formSettings.logoUrl ? { logoUrl: formSettings.logoUrl.trim() } : {}),
-                  tagline: formSettings.tagline,
-                  supportEmail: formSettings.supportEmail,
-                  supportPhone: formSettings.supportPhone,
+                const cleanedSettings: PlatformSettings = {
+                  ...formSettings,
+                  brandName: formSettings.brandName.trim(),
+                  ...(formSettings.logoUrl?.trim() ? { logoUrl: formSettings.logoUrl.trim() } : {}),
+                  tagline: formSettings.tagline.trim(),
+                  supportEmail: formSettings.supportEmail.trim(),
+                  supportPhone: formSettings.supportPhone.trim(),
                   commissionRate: Number(formSettings.commissionRate),
                   defaultDeliveryFee: Number(formSettings.defaultDeliveryFee),
                   freeDeliveryThreshold: Number(formSettings.freeDeliveryThreshold),
-                  deliveryPolicy: formSettings.deliveryPolicy,
+                  deliveryPolicy: formSettings.deliveryPolicy.trim(),
                   paystackMode: formSettings.paystackMode,
-                });
-                onSettingsUpdated(formSettings);
-                setFeedback('Platform settings and commission percentage updated.');
+                  bankName: (formSettings.bankName || '').trim(),
+                  accountName: (formSettings.accountName || '').trim(),
+                  accountNumber: (formSettings.accountNumber || '').replace(/\s+/g, '').trim(),
+                };
+                try {
+                  await savePlatformSettings({
+                    brandName: cleanedSettings.brandName,
+                    ...(cleanedSettings.logoUrl ? { logoUrl: cleanedSettings.logoUrl } : {}),
+                    tagline: cleanedSettings.tagline,
+                    supportEmail: cleanedSettings.supportEmail,
+                    supportPhone: cleanedSettings.supportPhone,
+                    commissionRate: cleanedSettings.commissionRate,
+                    defaultDeliveryFee: cleanedSettings.defaultDeliveryFee,
+                    freeDeliveryThreshold: cleanedSettings.freeDeliveryThreshold,
+                    deliveryPolicy: cleanedSettings.deliveryPolicy,
+                    paystackMode: cleanedSettings.paystackMode,
+                    bankName: cleanedSettings.bankName,
+                    accountName: cleanedSettings.accountName,
+                    accountNumber: cleanedSettings.accountNumber,
+                  });
+                  onSettingsUpdated(cleanedSettings);
+                  setFeedback('Platform settings, commission, and official bank details updated.');
+                } catch {
+                  setFeedback('Could not save settings. Please check your entries and try again.');
+                }
               }}
               className="mt-8 max-w-2xl bg-white border border-[#E4E7E2] rounded-xl p-6 space-y-4"
             >
@@ -899,6 +1169,55 @@ export function AdminDashboard({
                 <label className="block text-xs font-medium text-[#526056] mb-1">Delivery policy</label>
                 <textarea rows={3} value={formSettings.deliveryPolicy} onChange={(e) => setFormSettings({ ...formSettings, deliveryPolicy: e.target.value })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg" />
               </div>
+
+              <div className="pt-4 border-t border-[#ECEFE9] space-y-3">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[#142018]">Official Bank Transfer Account</h3>
+                  <p className="text-xs text-[#526056] mt-0.5">
+                    Displayed to customers at checkout and on their order confirmation screen with one-tap copy buttons. Leave blank to ask customers to confirm on WhatsApp first.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-[#526056] mb-1">Bank name</label>
+                    <input
+                      list="fm-ng-banks"
+                      maxLength={100}
+                      value={formSettings.bankName || ''}
+                      onChange={(e) => setFormSettings({ ...formSettings, bankName: e.target.value })}
+                      placeholder="Select or type bank name"
+                      className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                    />
+                    <datalist id="fm-ng-banks">
+                      {NIGERIAN_BANKS.map((bank) => (
+                        <option key={bank} value={bank} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#526056] mb-1">Account number</label>
+                    <input
+                      inputMode="numeric"
+                      maxLength={20}
+                      value={formSettings.accountNumber || ''}
+                      onChange={(e) => setFormSettings({ ...formSettings, accountNumber: e.target.value.replace(/[^\d]/g, '') })}
+                      placeholder="10-digit NUBAN account number"
+                      className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg font-mono tabular-nums"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-[#526056] mb-1">Account name</label>
+                    <input
+                      maxLength={120}
+                      value={formSettings.accountName || ''}
+                      onChange={(e) => setFormSettings({ ...formSettings, accountName: e.target.value })}
+                      placeholder="Official business account holder name"
+                      className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="p-4 bg-[#F8F9F7] rounded-lg text-xs text-[#526056] leading-relaxed">
                 <strong>Paystack Server Credentials:</strong> Set <code className="font-mono">PAYSTACK_SECRET_KEY</code> and <code className="font-mono">PAYSTACK_WEBHOOK_SECRET</code> in your server environment Secrets panel. Webhook endpoint: <code className="font-mono">/api/webhooks/paystack</code>.
               </div>
@@ -1021,6 +1340,116 @@ export function AdminDashboard({
             await loadWorkspace();
             await onCatalogUpdated();
           }}
+        />
+      )}
+      {proofModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Transfer receipt for ${proofModal.order.orderNumber}`}
+        >
+          <div className="w-full max-w-lg bg-white rounded-2xl border border-[#E4E7E2] shadow-xl overflow-hidden my-auto">
+            <div className="flex items-center justify-between px-6 py-4 bg-[#F8F9F7] border-b border-[#E4E7E2]">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#142018]">
+                  Transfer Receipt · {proofModal.order.orderNumber}
+                </h3>
+                <p className="text-xs text-[#526056] tabular-nums">
+                  Expected amount: {formatNaira(proofModal.order.total)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProofModal(null)}
+                aria-label="Close receipt review"
+                className="p-1.5 text-[#526056] hover:text-[#142018]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              {proofModal.loading ? (
+                <p className="text-sm text-[#526056] py-8 text-center">Loading receipt image...</p>
+              ) : !proofModal.proof ? (
+                <p className="text-sm text-[#526056] py-6 text-center">
+                  No receipt image found for this order.
+                </p>
+              ) : (
+                <>
+                  <div className="bg-[#F8F9F7] border border-[#E4E7E2] rounded-xl p-2 max-h-[380px] overflow-auto">
+                    <img
+                      src={proofModal.proof.imageDataUrl}
+                      alt={`Transfer receipt uploaded for ${proofModal.order.orderNumber}`}
+                      className="w-full h-auto rounded-lg object-contain"
+                    />
+                  </div>
+                  <dl className="grid grid-cols-2 gap-2 text-xs bg-[#F8F9F7] border border-[#E4E7E2] rounded-lg p-3">
+                    <div>
+                      <dt className="text-[#6B776F]">Sender</dt>
+                      <dd className="font-medium text-[#142018]">{proofModal.proof.senderName || proofModal.order.senderName || 'Not provided'}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#6B776F]">Bank</dt>
+                      <dd className="font-medium text-[#142018]">{proofModal.proof.senderBank || proofModal.order.senderBank || 'Not provided'}</dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="text-[#6B776F]">Transfer ref</dt>
+                      <dd className="font-mono font-medium text-[#142018]">{proofModal.proof.transferRef || proofModal.order.transferRef || proofModal.order.paymentReference}</dd>
+                    </div>
+                  </dl>
+
+                  {proofModal.order.paymentStatus !== 'paid' && (
+                    <div className="space-y-3 pt-2 border-t border-[#ECEFE9]">
+                      <input
+                        value={proofModal.rejectReason}
+                        onChange={(e) =>
+                          setProofModal((prev) => (prev ? { ...prev, rejectReason: e.target.value } : null))
+                        }
+                        placeholder="Optional reason if rejecting (e.g. amount mismatch, blurry screenshot)..."
+                        className="w-full px-3 py-2 text-xs bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                      />
+                      <div className="flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const subs = subOrders.filter((s) => s.orderId === proofModal.order.id);
+                            await adminConfirmPaymentAndRecordCommission(proofModal.order, subs);
+                            setFeedback(`Approved receipt and confirmed payment for ${proofModal.order.orderNumber}.`);
+                            setProofModal(null);
+                            await loadWorkspace();
+                          }}
+                          className="flex-1 py-2.5 px-4 text-xs font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D]"
+                        >
+                          Approve &amp; mark paid
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await adminRejectPaymentProof(proofModal.order, proofModal.rejectReason);
+                            setFeedback(`Rejected receipt for ${proofModal.order.orderNumber} and notified customer.`);
+                            setProofModal(null);
+                            await loadWorkspace();
+                          }}
+                          className="py-2.5 px-4 text-xs font-semibold text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-lg hover:bg-[#FEE2E2]"
+                        >
+                          Reject &amp; request re-upload
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {receiptOrder && (
+        <OrderReceiptModal
+          order={receiptOrder}
+          subOrders={subOrders.filter((s) => s.orderId === receiptOrder.id)}
+          settings={settings}
+          onClose={() => setReceiptOrder(null)}
         />
       )}
     </div>

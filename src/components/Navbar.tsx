@@ -70,7 +70,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 bg-[#FCFDF9]/95 backdrop-blur-md border-b border-[#E6EBE1]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-4 lg:gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-3 lg:gap-4 xl:gap-6">
         <button
           type="button"
           onClick={() => go({ page: 'home' })}
@@ -90,7 +90,7 @@ export function Navbar({
           <span>{brandName}</span>
         </button>
 
-        <nav className="hidden lg:flex items-center gap-7" aria-label="Primary">
+        <nav className="hidden lg:flex items-center gap-4 xl:gap-7" aria-label="Primary">
           <button
             type="button"
             onClick={() => go({ page: 'home' })}
@@ -142,7 +142,7 @@ export function Navbar({
         <div className="flex items-center gap-2.5 shrink-0">
           <form
             onSubmit={handleHeaderSearch}
-            className="hidden sm:flex items-center bg-[#F1F4EC] border border-[#E3E8DC] rounded-full px-3.5 py-1.5 w-44 md:w-52 focus-within:bg-white focus-within:border-[#166534] transition-colors"
+            className="hidden sm:flex items-center bg-[#F1F4EC] border border-[#E3E8DC] rounded-full px-3.5 py-1.5 w-40 md:w-48 lg:w-40 xl:w-52 focus-within:bg-white focus-within:border-[#166534] transition-colors"
           >
             <input
               type="text"
@@ -246,6 +246,20 @@ export function Navbar({
             className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
           >
             Sell on {brandName}
+          </button>
+          <button
+            type="button"
+            onClick={() => go({ page: 'bulk-orders' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Bulk &amp; event quotes
+          </button>
+          <button
+            type="button"
+            onClick={() => go({ page: 'track-order' })}
+            className="w-full text-left py-2.5 px-3 text-sm font-medium text-[#142018] rounded-lg hover:bg-[#F2F4F0]"
+          >
+            Track an order
           </button>
           <button
             type="button"

@@ -16,6 +16,7 @@ import {
 import {
   ORDER_PHONE_PRIMARY,
   ORDER_PHONE_SECONDARY,
+  WHATSAPP_CHANNEL_URL,
   WHATSAPP_ORDER_NUMBER,
   formatNaira,
 } from '../lib/constants.ts';
@@ -225,7 +226,7 @@ export function InfoPage({
       items: [
         {
           q: 'What payment methods are accepted?',
-          a: 'Online checkout supports secure Nigerian Naira (₦) payments via Paystack, including debit cards and bank transfers. Orders are only marked paid after payment is independently verified on our backend server — protecting both buyers and vendors.',
+          a: 'Online checkout supports Direct Bank Transfer (confirmed on WhatsApp or phone before dispatch) as well as Nigerian Naira (₦) card and transfer payments via Paystack when enabled. Payments are verified before orders are dispatched — protecting both buyers and vendors.',
         },
         {
           q: 'Are there promo codes or free delivery offers?',
@@ -323,7 +324,7 @@ export function InfoPage({
         {
           heading: '5. Orders, payment verification, and delivery',
           bullets: [
-            'Online payments are processed via Paystack in Nigerian Naira (₦). An order is considered confirmed only after backend payment verification succeeds.',
+            'Orders can be paid via Direct Bank Transfer (confirmed by our order desk on WhatsApp or phone before dispatch) or via Paystack in Nigerian Naira (₦) where online card checkout is enabled.',
             'Multi-vendor carts are automatically split into separate sub-orders, one per seller, each tracked independently in your dashboard.',
             'Customers must provide an accurate Lagos delivery address, active phone number, and any estate or gate instructions to avoid failed dispatch attempts.',
             'Where a 4-digit delivery PIN is issued, please share it with the dispatch rider only upon receiving and checking your order.',
@@ -392,7 +393,7 @@ export function InfoPage({
         {
           heading: '4. Payment security',
           paragraphs: [
-            'Online debit card and bank transfer payments are handled through Paystack’s encrypted payment gateway. We do not store raw card numbers or CVVs on our servers.',
+            'Direct Bank Transfer details are confirmed privately by our order desk, and online card payments are handled through Paystack’s encrypted payment gateway. We do not store raw card numbers or CVVs on our servers.',
             'All private payment credentials remain strictly on our backend server and are never bundled into browser code or shared publicly.',
           ],
         },
@@ -724,6 +725,32 @@ export function InfoPage({
               </p>
             </a>
           </div>
+
+          <a
+            href={WHATSAPP_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group mb-6 bg-[#ECFDF3] border border-[#BBF7D0] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-[#166534] hover:shadow-[var(--shadow-card)] transition-all"
+          >
+            <div className="flex items-start gap-4 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[#166534] text-white flex items-center justify-center shrink-0">
+                <MessageCircle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#166534]">WhatsApp Channel</p>
+                <p className="font-display text-lg font-semibold text-[#142018] mt-0.5">
+                  Follow {brand} for daily market updates
+                </p>
+                <p className="text-xs text-[#526056] mt-1 leading-relaxed">
+                  Get instant price drops, fresh harvest arrivals, and weekly foodstuff bundle specials straight on WhatsApp.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white bg-[#166534] rounded-lg group-hover:bg-[#14532D] transition-colors whitespace-nowrap shrink-0">
+              Join channel
+              <ArrowRight className="w-4 h-4" />
+            </span>
+          </a>
 
           <div className="bg-white border border-[#E4E7E2] rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">

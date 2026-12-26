@@ -19,6 +19,7 @@ import {
   ORDER_PHONE_SECONDARY,
   PANTRY_BUNDLES,
   TESTIMONIALS,
+  WHATSAPP_CHANNEL_URL,
   buildBundleWhatsAppUrl,
   formatDate,
   formatNaira,
@@ -220,7 +221,7 @@ export function HomePage({
                 </div>
 
                 {/* Floating Card 1 — Top Left */}
-                <div className="hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute -top-5 -left-4 lg:-left-8 max-w-[215px]">
+                <div className="hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute -top-5 -left-3 xl:-left-8 max-w-[215px]">
                   <span className="w-9 h-9 rounded-full bg-[#E8F5DF] text-[#166534] flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-4 h-4" />
                   </span>
@@ -231,13 +232,13 @@ export function HomePage({
                 </div>
 
                 {/* Floating Card 2 — Bottom Left */}
-                <div className="hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute -bottom-4 left-4 lg:-left-10 max-w-[220px]">
+                <div className="hidden sm:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-[#E6ECE1] rounded-2xl px-4 py-3 shadow-[0_14px_34px_-16px_rgba(20,45,28,0.22)] absolute -bottom-4 left-3 xl:-left-10 max-w-[220px]">
                   <span className="w-9 h-9 rounded-full bg-[#FEF4D6] text-[#B45309] flex items-center justify-center shrink-0">
                     <Truck className="w-4 h-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-[#142018] leading-tight">Fast Lagos Delivery</p>
-                    <p className="text-[11px] text-[#526056] leading-tight mt-0.5">Freshness, delivered fast.</p>
+                    <p className="text-[11px] text-[#526056] leading-tight mt-0.5">Same-day & next-day dispatch</p>
                   </div>
                 </div>
 
@@ -390,7 +391,7 @@ export function HomePage({
                 Food bundles
               </h2>
               <p className="text-sm text-[#526056] mt-1">
-                Measured in Derica and Paint only. Pick a pack and tap Order to confirm on WhatsApp.
+                Measured in standard Derica and Paint portions. Pick a pack and tap Order to confirm on WhatsApp.
               </p>
             </div>
             <div className="text-left sm:text-right shrink-0">
@@ -546,7 +547,7 @@ export function HomePage({
                     Fresh harvests & bulk picks
                   </h3>
                   <p className="text-sm text-[#526056] mt-1">
-                    More freshly photographed pantry staples ready for Lagos dispatch.
+                    More everyday pantry staples ready for Lagos dispatch.
                   </p>
                 </div>
                 <button
@@ -589,7 +590,7 @@ export function HomePage({
                 Every seller on {settings.brandName} undergoes verification before listing products. Multi-vendor carts automatically split into clear sub-orders per store.
               </p>
               <div className="divide-y divide-[#E4E7E2] border-y border-[#E4E7E2]">
-                {sellers.slice(0, 4).map((seller) => {
+                {sellers.map((seller) => {
                   const initials = seller.businessName
                     .split(/\s+/)
                     .slice(0, 2)
@@ -600,7 +601,7 @@ export function HomePage({
                       key={seller.id}
                       type="button"
                       onClick={() => onNavigate({ page: 'vendor', sellerId: seller.id })}
-                      className="w-full py-4 flex items-center justify-between gap-4 text-left group transition-colors hover:bg-[#F2F4F0]/60 px-2 -mx-2 rounded-lg"
+                      className="w-full py-3.5 flex items-center justify-between gap-4 text-left group transition-colors hover:bg-[#F2F4F0]/60 px-2 -mx-2 rounded-lg"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <span
@@ -664,7 +665,7 @@ export function HomePage({
                     Call our Lagos online order lines
                   </h3>
                   <p className="text-xs text-[#526056] mt-1">
-                    Available Monday – Saturday for fast orders, bulk requests, and delivery inquiries.
+                    Available Monday – Saturday, 8:00 AM – 6:00 PM for fast orders, bulk requests, and delivery inquiries.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2.5 shrink-0">
@@ -683,6 +684,35 @@ export function HomePage({
                     {ORDER_PHONE_SECONDARY}
                   </a>
                 </div>
+              </div>
+
+              <div className="mt-6 bg-[#ECFDF3] border border-[#BBF7D0] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-300 ease-out hover:border-[#86EFAC]">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className="w-10 h-10 rounded-lg bg-[#166534] text-white flex items-center justify-center shrink-0"
+                  >
+                    <MessageCircle className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[#166534] mb-0.5">Daily deals &amp; price alerts</p>
+                    <h3 className="font-display text-lg font-semibold text-[#142018]">
+                      Follow the {settings.brandName} WhatsApp Channel
+                    </h3>
+                    <p className="text-xs text-[#526056] mt-1 leading-relaxed">
+                      Join our community for daily Lagos market price updates, fresh stock alerts, and exclusive bundle offers.
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={WHATSAPP_CHANNEL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white bg-[#166534] rounded-lg hover:bg-[#14532D] active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Join channel
+                </a>
               </div>
 
               <div className="mt-6 bg-[#14532D] text-white rounded-xl p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 transition-all duration-300 ease-out hover:shadow-[var(--shadow-card)]">

@@ -159,6 +159,8 @@ service cloud.firestore {
         isStr(data.city, 1, 80) &&
         isStr(data.state, 1, 80) &&
         isOptStr(data, 'deliveryInstructions', 400) &&
+        isOptStr(data, 'deliveryDate', 20) &&
+        isOptStr(data, 'deliverySlot', 80) &&
         isNum(data.subtotal, 0, 500000000) &&
         isNum(data.deliveryFee, 0, 10000000) &&
         isOptStr(data, 'deliveryZone', 80) &&
@@ -170,6 +172,12 @@ service cloud.firestore {
         data.paymentMethod in ['card', 'bank_transfer', 'paystack'] &&
         isStr(data.paymentReference, 3, 100) &&
         data.paymentStatus in ['pending', 'paid', 'failed', 'refunded'] &&
+        isOptBool(data, 'hasPaymentProof') &&
+        (!('paymentProofStatus' in data) || data.paymentProofStatus in ['none', 'submitted', 'approved', 'rejected']) &&
+        isOptStr(data, 'paymentProofNote', 300) &&
+        isOptStr(data, 'senderName', 120) &&
+        isOptStr(data, 'senderBank', 100) &&
+        isOptStr(data, 'transferRef', 100) &&
         data.status in ['pending', 'confirmed', 'processing', 'completed', 'cancelled', 'disputed'] &&
         isOptBool(data, 'isDemo') &&
         data.createdAt is timestamp &&
@@ -284,6 +292,9 @@ service cloud.firestore {
         isNum(data.freeDeliveryThreshold, 0, 100000000) &&
         isOptStr(data, 'deliveryPolicy', 800) &&
         data.paystackMode in ['test', 'live'] &&
+        isOptStr(data, 'bankName', 100) &&
+        isOptStr(data, 'accountName', 120) &&
+        isOptStr(data, 'accountNumber', 20) &&
         data.updatedAt is timestamp;
     }
 
@@ -321,6 +332,58 @@ service cloud.firestore {
         isStr(data.category, 1, 40) &&
         isNum(data.price, 50, 50000000) &&
         isOptNum(data, 'previousPrice', 50, 50000000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentProof(data) {
+      return isStr(data.orderId, 1, 128) &&
+        isStr(data.orderNumber, 3, 40) &&
+        isStr(data.customerId, 1, 128) &&
+        isStr(data.imageDataUrl, 30, 400000) &&
+        data.imageDataUrl.matches('^data:image/(jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$') &&
+        isOptStr(data, 'fileName', 160) &&
+        isOptStr(data, 'senderName', 120) &&
+        isOptStr(data, 'senderBank', 100) &&
+        isOptStr(data, 'transferRef', 100) &&
+        data.status in ['submitted', 'approved', 'rejected'] &&
+        isOptStr(data, 'adminNote', 300) &&
+        data.uploadedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBulkQuote(data) {
+      return isStr(data.quoteNumber, 3, 40) &&
+        isStr(data.contactName, 2, 120) &&
+        isOptStr(data, 'organization', 120) &&
+        isStr(data.phone, 5, 32) &&
+        isStr(data.email, 3, 180) &&
+        data.buyerType in ['household', 'restaurant', 'corporate', 'event', 'reseller'] &&
+        isOptStr(data, 'preferredDate', 20) &&
+        isStr(data.deliveryArea, 2, 160) &&
+        isStr(data.itemsSummary, 5, 2000) &&
+        isOptStr(data, 'notes', 600) &&
+        data.status in ['new', 'reviewing', 'quoted', 'closed'] &&
+        isOptNum(data, 'quotedAmount', 0, 500000000) &&
+        isOptStr(data, 'adminNote', 400) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTracking(data) {
+      return isStr(data.orderNumber, 3, 40) &&
+        isStr(data.customerId, 1, 128) &&
+        isOptStr(data, 'firstName', 60) &&
+        isStr(data.city, 1, 80) &&
+        isStr(data.state, 1, 80) &&
+        isOptStr(data, 'deliveryDate', 20) &&
+        isOptStr(data, 'deliverySlot', 80) &&
+        data.paymentMethod in ['card', 'bank_transfer', 'paystack'] &&
+        data.paymentStatus in ['pending', 'paid', 'failed', 'refunded'] &&
+        (!('paymentProofStatus' in data) || data.paymentProofStatus in ['none', 'submitted', 'approved', 'rejected']) &&
+        data.orderStatus in ['pending', 'confirmed', 'processing', 'completed', 'cancelled', 'disputed'] &&
+        isNum(data.vendorCount, 1, 50) &&
+        isNum(data.itemCount, 1, 500) &&
+        isNum(data.total, 0, 510000000) &&
         data.updatedAt is timestamp;
     }
 
@@ -479,7 +542,7 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
       allow create: if isValidId(orderId) && isVerified() && isValidOrder(incoming()) &&
         incoming().keys().hasAll(['orderNumber', 'customerId', 'customerName', 'customerEmail', 'customerPhone', 'deliveryAddress', 'city', 'state', 'subtotal', 'deliveryFee', 'total', 'commissionRate', 'commissionTotal', 'paymentMethod', 'paymentReference', 'paymentStatus', 'status', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['orderNumber', 'customerId', 'customerName', 'customerEmail', 'customerPhone', 'deliveryAddress', 'city', 'state', 'deliveryInstructions', 'subtotal', 'deliveryFee', 'deliveryZone', 'promoCode', 'discountAmount', 'total', 'commissionRate', 'commissionTotal', 'paymentMethod', 'paymentReference', 'paymentStatus', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['orderNumber', 'customerId', 'customerName', 'customerEmail', 'customerPhone', 'deliveryAddress', 'city', 'state', 'deliveryInstructions', 'deliveryDate', 'deliverySlot', 'subtotal', 'deliveryFee', 'deliveryZone', 'promoCode', 'discountAmount', 'total', 'commissionRate', 'commissionTotal', 'paymentMethod', 'paymentReference', 'paymentStatus', 'hasPaymentProof', 'paymentProofStatus', 'paymentProofNote', 'senderName', 'senderBank', 'transferRef', 'status', 'isDemo', 'createdAt', 'updatedAt']) &&
         incoming().customerId == request.auth.uid &&
         incoming().paymentStatus == 'pending' &&
         incoming().status == 'pending' &&
@@ -495,6 +558,19 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) ||
+        (
+          isOwner(existing().customerId) &&
+          existing().paymentStatus == 'pending' &&
+          incoming().paymentStatus == existing().paymentStatus &&
+          incoming().status == existing().status &&
+          incoming().total == existing().total &&
+          incoming().customerId == existing().customerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().paymentProofStatus == 'submitted' &&
+          incoming().hasPaymentProof == true &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasPaymentProof', 'paymentProofStatus', 'senderName', 'senderBank', 'transferRef', 'updatedAt'])
         )
       );
       allow delete: if isValidId(orderId) && isAdmin();
@@ -683,6 +759,83 @@ service cloud.firestore {
         incoming().keys().hasOnly(['itemType', 'name', 'measure', 'category', 'price', 'previousPrice', 'updatedAt']) &&
         incoming().updatedAt == request.time;
       allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // ---- Bank Transfer Payment Proofs (Isolated from order list; owner & admin only) ----
+    match /paymentProofs/{orderId} {
+      allow get: if isValidId(orderId) && (isOwner(existing().customerId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if isValidId(orderId) && isVerified() && isValidPaymentProof(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'submitted' &&
+        incoming().keys().hasAll(['orderId', 'orderNumber', 'customerId', 'imageDataUrl', 'status', 'uploadedAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['orderId', 'orderNumber', 'customerId', 'imageDataUrl', 'fileName', 'senderName', 'senderBank', 'transferRef', 'status', 'adminNote', 'uploadedAt', 'updatedAt']) &&
+        exists(/databases/$(database)/documents/orders/$(orderId)) &&
+        get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid &&
+        incoming().uploadedAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isVerified() && isValidPaymentProof(incoming()) && (
+        (
+          isAdmin() &&
+          incoming().orderId == existing().orderId &&
+          incoming().customerId == existing().customerId &&
+          incoming().uploadedAt == existing().uploadedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt'])
+        ) ||
+        (
+          isOwner(existing().customerId) &&
+          existing().status != 'approved' &&
+          incoming().orderId == existing().orderId &&
+          incoming().customerId == existing().customerId &&
+          incoming().uploadedAt == existing().uploadedAt &&
+          incoming().status == 'submitted' &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['imageDataUrl', 'fileName', 'senderName', 'senderBank', 'transferRef', 'status', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // ---- Bulk / Corporate / Event Quote Requests (Public intake, Admin-only read/manage) ----
+    match /bulkQuotes/{quoteId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(quoteId) && isValidBulkQuote(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().keys().hasAll(['quoteNumber', 'contactName', 'phone', 'email', 'buyerType', 'deliveryArea', 'itemsSummary', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['quoteNumber', 'contactName', 'organization', 'phone', 'email', 'buyerType', 'preferredDate', 'deliveryArea', 'itemsSummary', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(quoteId) && isAdmin() && isValidBulkQuote(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quotedAmount', 'adminNote', 'updatedAt']);
+      allow delete: if isValidId(quoteId) && isAdmin();
+    }
+
+    // ---- Public Exact-Lookup Order Tracking (PII-free, non-listable) ----
+    match /orderTracking/{trackingKey} {
+      allow get: if isValidId(trackingKey);
+      allow list: if false;
+      allow create: if isValidId(trackingKey) && isVerified() && isValidOrderTracking(incoming()) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().keys().hasAll(['orderNumber', 'customerId', 'city', 'state', 'paymentMethod', 'paymentStatus', 'orderStatus', 'vendorCount', 'itemCount', 'total', 'updatedAt']) &&
+        incoming().keys().hasOnly(['orderNumber', 'customerId', 'firstName', 'city', 'state', 'deliveryDate', 'deliverySlot', 'paymentMethod', 'paymentStatus', 'paymentProofStatus', 'orderStatus', 'vendorCount', 'itemCount', 'total', 'updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(trackingKey) && isVerified() && isValidOrderTracking(incoming()) && (
+        isAdmin() ||
+        (
+          isOwner(existing().customerId) &&
+          incoming().customerId == existing().customerId &&
+          incoming().orderNumber == existing().orderNumber &&
+          incoming().paymentStatus == existing().paymentStatus &&
+          incoming().total == existing().total &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['paymentProofStatus', 'orderStatus', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(trackingKey) && isAdmin();
     }
   }
 }

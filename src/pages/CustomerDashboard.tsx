@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, MessageSquare, Trash2, X } from 'lucide-react';
+import { Calendar, LogOut, MessageSquare, Printer, Trash2, Upload, X } from 'lucide-react';
 import { LAGOS_CITIES, NIGERIAN_STATES, formatDate, formatNaira } from '../lib/constants.ts';
+import { compressReceiptImage } from '../lib/imageCompress.ts';
 import {
   addUserAddress,
   cancelCustomerOrder,
@@ -13,22 +14,26 @@ import {
   markNotificationRead,
   sendOrderMessage,
   updateUserProfile,
+  uploadPaymentProof,
 } from '../lib/marketplaceService.ts';
 import type {
   AppNotification,
   AppRoute,
   Order,
   OrderMessage,
+  PlatformSettings,
   Product,
   SavedAddress,
   SellerProfile,
   SubOrder,
   UserProfile,
 } from '../types/marketplace.ts';
+import { OrderReceiptModal } from '../components/OrderReceiptModal.tsx';
 import { KpiMetric, ProductCard, StatusLabel } from '../components/UiPrimitives.tsx';
 
 export function CustomerDashboard({
   userProfile,
+  settings,
   existingSeller,
   savedAddresses,
   products,
@@ -43,6 +48,7 @@ export function CustomerDashboard({
   onNavigate,
 }: {
   userProfile: UserProfile;
+  settings: PlatformSettings;
   existingSeller: SellerProfile | null;
   savedAddresses: SavedAddress[];
   products: Product[];
@@ -64,6 +70,8 @@ export function CustomerDashboard({
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+  const [uploadingOrderId, setUploadingOrderId] = useState<string | null>(null);
 
   // Address form
   const [addrLabel, setAddrLabel] = useState('Home');
@@ -342,11 +350,74 @@ export function CustomerDashboard({
                       <p className="text-xs text-[#526056] mt-0.5">
                         {formatDate(order.createdAt)} · {order.city}, {order.state} · Ref: {order.paymentReference}
                       </p>
+                      {order.deliveryDate && (
+                        <p className="text-[11px] text-[#14532D] font-medium mt-1 flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          Scheduled: {order.deliveryDate}{order.deliverySlot ? ` · ${order.deliverySlot}` : ''}
+                        </p>
+                      )}
+                      {order.paymentProofStatus === 'rejected' && order.paymentProofNote && (
+                        <p className="text-[11px] text-[#B91C1C] mt-1">
+                          Receipt note: {order.paymentProofNote}
+                        </p>
+                      )}
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-3">
                       <StatusLabel status={order.paymentStatus} />
                       <StatusLabel status={order.status} />
                       <span className="font-mono text-sm font-semibold tabular-nums">{formatNaira(order.total)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setReceiptOrder(order)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-md hover:bg-[#DCFCE7]"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Receipt
+                      </button>
+                      {order.paymentStatus === 'pending' && order.paymentMethod === 'bank_transfer' && order.status !== 'cancelled' && (
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#166534] bg-white border border-[#BBF7D0] rounded-md hover:bg-[#ECFDF3] cursor-pointer">
+                          <Upload className="w-3.5 h-3.5" />
+                          {uploadingOrderId === order.id
+                            ? 'Uploading...'
+                            : order.paymentProofStatus === 'submitted'
+                              ? 'Receipt sent'
+                              : order.paymentProofStatus === 'rejected'
+                                ? 'Re-upload receipt'
+                                : 'Upload receipt'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="sr-only"
+                            disabled={uploadingOrderId === order.id}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              setUploadingOrderId(order.id);
+                              try {
+                                const compressed = await compressReceiptImage(file);
+                                await uploadPaymentProof({
+                                  orderId: order.id,
+                                  orderNumber: order.orderNumber,
+                                  customerId: userProfile.uid,
+                                  customerPhone: order.customerPhone,
+                                  imageDataUrl: compressed.dataUrl,
+                                  fileName: compressed.fileName,
+                                  senderName: order.senderName,
+                                  senderBank: order.senderBank,
+                                  transferRef: order.transferRef,
+                                });
+                                setFeedback(`Transfer receipt uploaded for ${order.orderNumber}.`);
+                                await loadOrders();
+                              } catch (err) {
+                                setFeedback(err instanceof Error ? err.message : 'Could not upload receipt.');
+                              } finally {
+                                setUploadingOrderId(null);
+                              }
+                            }}
+                          />
+                        </label>
+                      )}
                       {order.status === 'pending' && order.paymentStatus === 'pending' && (
                         <button
                           type="button"
@@ -654,6 +725,14 @@ export function CustomerDashboard({
             </form>
           </div>
         </div>
+      )}
+      {receiptOrder && (
+        <OrderReceiptModal
+          order={receiptOrder}
+          subOrders={subOrders.filter((s) => s.orderId === receiptOrder.id)}
+          settings={settings}
+          onClose={() => setReceiptOrder(null)}
+        />
       )}
     </div>
   );

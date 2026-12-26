@@ -11,6 +11,7 @@ import {
   query,
   where,
   limit,
+  onSnapshot,
   serverTimestamp,
   writeBatch,
   orderBy,
@@ -28,12 +29,16 @@ import {
 import type {
   AppNotification,
   AuditLog,
+  BulkQuote,
+  BulkQuoteStatus,
   Category,
   MarketPriceItem,
   Order,
   OrderItemSnapshot,
   OrderMessage,
+  OrderTrackingSnapshot,
   PaymentMethod,
+  PaymentProof,
   PayoutRequest,
   PlatformSettings,
   Product,
@@ -72,10 +77,25 @@ export async function savePlatformSettings(
 ): Promise<void> {
   const path = 'settings/platform';
   try {
-    await setDoc(doc(db, 'settings', 'platform'), {
-      ...settings,
+    const cleanPayload: Record<string, unknown> = {
+      brandName: settings.brandName.trim().slice(0, 80),
+      tagline: (settings.tagline || '').trim().slice(0, 160),
+      supportEmail: (settings.supportEmail || '').trim().slice(0, 180),
+      supportPhone: (settings.supportPhone || '').trim().slice(0, 40),
+      commissionRate: Number(settings.commissionRate),
+      defaultDeliveryFee: Number(settings.defaultDeliveryFee),
+      freeDeliveryThreshold: Number(settings.freeDeliveryThreshold),
+      deliveryPolicy: (settings.deliveryPolicy || '').trim().slice(0, 800),
+      paystackMode: settings.paystackMode,
+      bankName: (settings.bankName || '').trim().slice(0, 100),
+      accountName: (settings.accountName || '').trim().slice(0, 120),
+      accountNumber: (settings.accountNumber || '').replace(/\s+/g, '').slice(0, 20),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (settings.logoUrl && settings.logoUrl.trim()) {
+      cleanPayload.logoUrl = settings.logoUrl.trim().slice(0, 500);
+    }
+    await setDoc(doc(db, 'settings', 'platform'), cleanPayload);
     await writeAuditLog('UPDATE_SETTINGS', 'settings', 'platform', `Updated commission rate to ${settings.commissionRate}% and platform settings.`);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -233,6 +253,30 @@ export async function removeCategory(id: string): Promise<void> {
 }
 
 const LEGACY_IMAGE_PATHS = new Set([
+  '/src/assets/images/hero_nigerian_market_1797929626329.jpg',
+  '/src/assets/images/v2_ofada_rice_1798059235792.jpg',
+  '/src/assets/images/v2_foreign_rice_1798059239167.jpg',
+  '/src/assets/images/v2_local_rice_1798059236981.jpg',
+  '/src/assets/images/v2_ijebu_garri_1798059237446.jpg',
+  '/src/assets/images/v2_honey_beans_1798059237395.jpg',
+  '/src/assets/images/v2_white_beans_1798059251130.jpg',
+  '/src/assets/images/v2_palm_oil_1798059252277.jpg',
+  '/src/assets/images/v2_groundnut_oil_1798059251413.jpg',
+  '/src/assets/images/v2_egusi_seeds_1798059252877.jpg',
+  '/src/assets/images/v2_smoked_crayfish_1798059253209.jpg',
+  '/src/assets/images/v2_dried_fish_1798059266531.jpg',
+  '/src/assets/images/v2_yam_flour_1798059264790.jpg',
+  '/src/assets/images/v2_semovita_1798059266255.jpg',
+  '/src/assets/images/v2_cassava_flour_1798059267187.jpg',
+  '/src/assets/images/v2_puna_yam_1798059267832.jpg',
+  '/src/assets/images/prod_instant_noodles_1798059011135.jpg',
+  '/src/assets/images/prod_spaghetti_pasta_1798059012343.jpg',
+  '/src/assets/images/prod_evaporated_milk_1798059011822.jpg',
+  '/src/assets/images/prod_cocoa_beverage_1798059010585.jpg',
+  '/src/assets/images/prod_breakfast_cereal_1798059024556.jpg',
+  '/src/assets/images/prod_canned_goods_1798059026580.jpg',
+  '/src/assets/images/prod_seasoning_spices_1798059027123.jpg',
+  '/src/assets/images/prod_household_consumables_1798059024728.jpg',
   '/src/assets/images/prod_cassava_flour_1798053709083.jpg',
   '/src/assets/images/prod_dried_fish_1798051125538.jpg',
   '/src/assets/images/prod_egusi_seeds_1798051125980.jpg',
@@ -285,6 +329,24 @@ export async function listApprovedSellers(): Promise<SellerProfile[]> {
     console.warn('Fallback to demo sellers:', error);
     return DEMO_SELLERS;
   }
+}
+
+export function subscribeApprovedSellers(
+  onData: (sellers: SellerProfile[]) => void,
+  onError?: (error: unknown) => void,
+): () => void {
+  const q = query(collection(db, 'sellers'), where('status', '==', 'approved'), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const dbSellers = snap.docs.map((d) => normalizeDoc<SellerProfile>(d.id, d.data()));
+      onData(dbSellers.length > 0 ? dbSellers : DEMO_SELLERS);
+    },
+    (error) => {
+      console.warn('Real-time sellers listener fallback:', error);
+      onError?.(error);
+    },
+  );
 }
 
 export async function listProductReviews(productId: string): Promise<Review[]> {
@@ -511,6 +573,13 @@ export async function deleteProductDoc(productId: string): Promise<void> {
   }
 }
 
+export function buildOrderTrackingKey(orderNumber: string, phone: string): string | null {
+  const cleanOrder = orderNumber.trim().toUpperCase().replace(/[^A-Z0-9\-]/g, '');
+  const digits = phone.replace(/\D/g, '');
+  if (cleanOrder.length < 3 || digits.length < 4) return null;
+  return `${cleanOrder}_${digits.slice(-4)}`;
+}
+
 // ---- Orders & Multi-Vendor Splitting ----
 export async function createMultiVendorOrder(input: {
   customerId: string;
@@ -521,6 +590,11 @@ export async function createMultiVendorOrder(input: {
   city: string;
   state: string;
   deliveryInstructions: string;
+  deliveryDate?: string;
+  deliverySlot?: string;
+  senderName?: string;
+  senderBank?: string;
+  transferRef?: string;
   paymentMethod: PaymentMethod;
   paymentReference: string;
   commissionRate: number;
@@ -543,9 +617,15 @@ export async function createMultiVendorOrder(input: {
     items: OrderItemSnapshot[];
   }[];
   isDemo?: boolean;
-}): Promise<{ orderId: string; orderNumber: string }> {
+}): Promise<{ orderId: string; orderNumber: string; trackingKey: string | null }> {
   const orderNumber = `FM-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 899999)}`;
   const orderRef = doc(collection(db, 'orders'));
+  const trackingKey = buildOrderTrackingKey(orderNumber, input.customerPhone);
+  const totalItems = input.vendorSubOrders.reduce(
+    (sum, sub) => sum + sub.items.reduce((s, it) => s + it.quantity, 0),
+    0,
+  );
+  const firstName = input.customerName.trim().split(/\s+/)[0]?.slice(0, 60) || '';
 
   try {
     const batch = writeBatch(db);
@@ -559,6 +639,8 @@ export async function createMultiVendorOrder(input: {
       city: input.city.trim().slice(0, 80),
       state: input.state.trim().slice(0, 80),
       deliveryInstructions: input.deliveryInstructions.trim().slice(0, 400),
+      ...(input.deliveryDate ? { deliveryDate: input.deliveryDate.trim().slice(0, 20) } : {}),
+      ...(input.deliverySlot ? { deliverySlot: input.deliverySlot.trim().slice(0, 80) } : {}),
       subtotal: Math.round(input.subtotal),
       deliveryFee: Math.round(input.deliveryFee),
       ...(input.deliveryZone ? { deliveryZone: input.deliveryZone.slice(0, 80) } : {}),
@@ -570,11 +652,36 @@ export async function createMultiVendorOrder(input: {
       paymentMethod: input.paymentMethod,
       paymentReference: input.paymentReference.slice(0, 100),
       paymentStatus: 'pending',
+      hasPaymentProof: false,
+      paymentProofStatus: 'none',
+      ...(input.senderName?.trim() ? { senderName: input.senderName.trim().slice(0, 120) } : {}),
+      ...(input.senderBank?.trim() ? { senderBank: input.senderBank.trim().slice(0, 100) } : {}),
+      ...(input.transferRef?.trim() ? { transferRef: input.transferRef.trim().slice(0, 100) } : {}),
       status: 'pending',
       isDemo: Boolean(input.isDemo),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
+    if (trackingKey) {
+      batch.set(doc(db, 'orderTracking', trackingKey), {
+        orderNumber,
+        customerId: input.customerId,
+        ...(firstName ? { firstName } : {}),
+        city: input.city.trim().slice(0, 80),
+        state: input.state.trim().slice(0, 80),
+        ...(input.deliveryDate ? { deliveryDate: input.deliveryDate.trim().slice(0, 20) } : {}),
+        ...(input.deliverySlot ? { deliverySlot: input.deliverySlot.trim().slice(0, 80) } : {}),
+        paymentMethod: input.paymentMethod,
+        paymentStatus: 'pending',
+        paymentProofStatus: 'none',
+        orderStatus: 'pending',
+        vendorCount: Math.max(1, input.vendorSubOrders.length),
+        itemCount: Math.max(1, totalItems),
+        total: Math.round(input.total),
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     for (const sub of input.vendorSubOrders) {
       const subRef = doc(collection(db, 'subOrders'));
@@ -613,7 +720,7 @@ export async function createMultiVendorOrder(input: {
       `Order ${orderNumber} placed`,
       `Your order across ${input.vendorSubOrders.length} vendor(s) has been saved. Complete payment verification to begin dispatch.`,
     );
-    return { orderId: orderRef.id, orderNumber };
+    return { orderId: orderRef.id, orderNumber, trackingKey };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'orders');
   }
@@ -1069,6 +1176,7 @@ export async function adminConfirmPaymentAndRecordCommission(order: Order, subOr
     batch.update(doc(db, 'orders', order.id), {
       paymentStatus: 'paid',
       status: 'confirmed',
+      ...(order.hasPaymentProof ? { paymentProofStatus: 'approved' } : {}),
       updatedAt: serverTimestamp(),
     });
 
@@ -1103,6 +1211,38 @@ export async function adminConfirmPaymentAndRecordCommission(order: Order, subOr
     }
 
     await batch.commit();
+
+    if (order.hasPaymentProof) {
+      try {
+        const proofSnap = await getDoc(doc(db, 'paymentProofs', order.id));
+        if (proofSnap.exists()) {
+          await updateDoc(doc(db, 'paymentProofs', order.id), {
+            status: 'approved',
+            adminNote: 'Payment verified and confirmed.',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (proofErr) {
+        console.warn('Payment proof approve sync skipped:', proofErr);
+      }
+    }
+
+    const trackingKey = buildOrderTrackingKey(order.orderNumber, order.customerPhone);
+    if (trackingKey) {
+      try {
+        const tSnap = await getDoc(doc(db, 'orderTracking', trackingKey));
+        if (tSnap.exists()) {
+          await updateDoc(doc(db, 'orderTracking', trackingKey), {
+            paymentStatus: 'paid',
+            orderStatus: 'confirmed',
+            ...(order.hasPaymentProof ? { paymentProofStatus: 'approved' } : {}),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (tErr) {
+        console.warn('Order tracking sync skipped:', tErr);
+      }
+    }
 
     // Automatically deduct purchased stock levels on verified payment.
     for (const sub of subOrders) {
@@ -1520,3 +1660,217 @@ export async function downloadTransactionsCsv(rows: {
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+// ---- Payment Proof Upload & Admin Review ----
+export async function uploadPaymentProof(input: {
+  orderId: string;
+  orderNumber: string;
+  customerId: string;
+  customerPhone: string;
+  imageDataUrl: string;
+  fileName?: string;
+  senderName?: string;
+  senderBank?: string;
+  transferRef?: string;
+}): Promise<void> {
+  const proofRef = doc(db, 'paymentProofs', input.orderId);
+  try {
+    const existingSnap = await getDoc(proofRef);
+    const cleanSender = (input.senderName || '').trim().slice(0, 120);
+    const cleanBank = (input.senderBank || '').trim().slice(0, 100);
+    const cleanRef = (input.transferRef || '').trim().slice(0, 100);
+    const cleanFile = (input.fileName || 'receipt.jpg').trim().slice(0, 160);
+
+    if (existingSnap.exists()) {
+      await updateDoc(proofRef, {
+        imageDataUrl: input.imageDataUrl,
+        fileName: cleanFile,
+        ...(cleanSender ? { senderName: cleanSender } : {}),
+        ...(cleanBank ? { senderBank: cleanBank } : {}),
+        ...(cleanRef ? { transferRef: cleanRef } : {}),
+        status: 'submitted',
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(proofRef, {
+        orderId: input.orderId,
+        orderNumber: input.orderNumber,
+        customerId: input.customerId,
+        imageDataUrl: input.imageDataUrl,
+        fileName: cleanFile,
+        ...(cleanSender ? { senderName: cleanSender } : {}),
+        ...(cleanBank ? { senderBank: cleanBank } : {}),
+        ...(cleanRef ? { transferRef: cleanRef } : {}),
+        status: 'submitted',
+        uploadedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const orderUpdate: Record<string, unknown> = {
+      hasPaymentProof: true,
+      paymentProofStatus: 'submitted',
+      updatedAt: serverTimestamp(),
+    };
+    if (cleanSender) orderUpdate.senderName = cleanSender;
+    if (cleanBank) orderUpdate.senderBank = cleanBank;
+    if (cleanRef) orderUpdate.transferRef = cleanRef;
+    await updateDoc(doc(db, 'orders', input.orderId), orderUpdate);
+
+    const trackingKey = buildOrderTrackingKey(input.orderNumber, input.customerPhone);
+    if (trackingKey) {
+      try {
+        const tSnap = await getDoc(doc(db, 'orderTracking', trackingKey));
+        if (tSnap.exists()) {
+          await updateDoc(doc(db, 'orderTracking', trackingKey), {
+            paymentProofStatus: 'submitted',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (tErr) {
+        console.warn('Order tracking proof sync skipped:', tErr);
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `paymentProofs/${input.orderId}`);
+  }
+}
+
+export async function getPaymentProof(orderId: string): Promise<PaymentProof | null> {
+  try {
+    const snap = await getDoc(doc(db, 'paymentProofs', orderId));
+    if (!snap.exists()) return null;
+    return normalizeDoc<PaymentProof>(snap.id, snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `paymentProofs/${orderId}`);
+  }
+}
+
+export async function adminRejectPaymentProof(order: Order, adminNote: string): Promise<void> {
+  const note = adminNote.trim().slice(0, 300) || 'Receipt could not be verified. Please re-upload a clearer screenshot.';
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'paymentProofs', order.id), {
+      status: 'rejected',
+      adminNote: note,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'orders', order.id), {
+      paymentProofStatus: 'rejected',
+      paymentProofNote: note,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    const trackingKey = buildOrderTrackingKey(order.orderNumber, order.customerPhone);
+    if (trackingKey) {
+      try {
+        const tSnap = await getDoc(doc(db, 'orderTracking', trackingKey));
+        if (tSnap.exists()) {
+          await updateDoc(doc(db, 'orderTracking', trackingKey), {
+            paymentProofStatus: 'rejected',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (tErr) {
+        console.warn('Order tracking reject sync skipped:', tErr);
+      }
+    }
+
+    await createNotification(
+      order.customerId,
+      `Transfer receipt needs re-upload (${order.orderNumber})`,
+      note,
+    );
+    await writeAuditLog('REJECT_PAYMENT_PROOF', 'order', order.id, `Rejected transfer receipt for ${order.orderNumber}: ${note}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `paymentProofs/${order.id}`);
+  }
+}
+
+// ---- Bulk / Corporate / Event Quote Requests ----
+export async function submitBulkQuote(input: {
+  contactName: string;
+  organization?: string;
+  phone: string;
+  email: string;
+  buyerType: BulkQuote['buyerType'];
+  preferredDate?: string;
+  deliveryArea: string;
+  itemsSummary: string;
+  notes?: string;
+}): Promise<{ quoteId: string; quoteNumber: string }> {
+  const quoteNumber = `QT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 89999)}`;
+  const quoteRef = doc(collection(db, 'bulkQuotes'));
+  try {
+    await setDoc(quoteRef, {
+      quoteNumber,
+      contactName: input.contactName.trim().slice(0, 120),
+      ...(input.organization?.trim() ? { organization: input.organization.trim().slice(0, 120) } : {}),
+      phone: input.phone.trim().slice(0, 32),
+      email: input.email.trim().slice(0, 180),
+      buyerType: input.buyerType,
+      ...(input.preferredDate?.trim() ? { preferredDate: input.preferredDate.trim().slice(0, 20) } : {}),
+      deliveryArea: input.deliveryArea.trim().slice(0, 160),
+      itemsSummary: input.itemsSummary.trim().slice(0, 2000),
+      ...(input.notes?.trim() ? { notes: input.notes.trim().slice(0, 600) } : {}),
+      status: 'new',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return { quoteId: quoteRef.id, quoteNumber };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'bulkQuotes');
+  }
+}
+
+export async function listBulkQuotes(): Promise<BulkQuote[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'bulkQuotes'), orderBy('createdAt', 'desc'), limit(100)),
+    );
+    return snap.docs.map((d) => normalizeDoc<BulkQuote>(d.id, d.data()));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'bulkQuotes');
+  }
+}
+
+export async function adminUpdateBulkQuote(
+  quoteId: string,
+  updates: { status: BulkQuoteStatus; quotedAmount?: number; adminNote?: string },
+): Promise<void> {
+  try {
+    const payload: Record<string, unknown> = {
+      status: updates.status,
+      updatedAt: serverTimestamp(),
+    };
+    if (updates.quotedAmount !== undefined && Number.isFinite(updates.quotedAmount)) {
+      payload.quotedAmount = Math.max(0, Math.round(updates.quotedAmount));
+    }
+    if (updates.adminNote !== undefined) {
+      payload.adminNote = updates.adminNote.trim().slice(0, 400);
+    }
+    await updateDoc(doc(db, 'bulkQuotes', quoteId), payload);
+    await writeAuditLog('UPDATE_BULK_QUOTE', 'bulkQuote', quoteId, `Updated bulk quote status to ${updates.status}`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `bulkQuotes/${quoteId}`);
+  }
+}
+
+// ---- Public Order Tracking (Exact Order# + Last 4 Phone Digits) ----
+export async function lookupOrderTracking(
+  orderNumber: string,
+  phone: string,
+): Promise<OrderTrackingSnapshot | null> {
+  const key = buildOrderTrackingKey(orderNumber, phone);
+  if (!key) return null;
+  try {
+    const snap = await getDoc(doc(db, 'orderTracking', key));
+    if (!snap.exists()) return null;
+    return normalizeDoc<OrderTrackingSnapshot>(snap.id, snap.data());
+  } catch (error) {
+    console.warn('Order tracking lookup failed:', error);
+    return null;
+  }
+}
+

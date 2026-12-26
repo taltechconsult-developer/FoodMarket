@@ -183,3 +183,35 @@
     transform: none !important;
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #fm-printable-receipt,
+  #fm-printable-receipt * {
+    visibility: visible !important;
+  }
+
+  #fm-printable-receipt {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 24px !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    z-index: 99999 !important;
+  }
+
+  .fm-no-print {
+    display: none !important;
+  }
+}
+

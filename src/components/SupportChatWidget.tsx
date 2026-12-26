@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Phone, Send, X } from 'lucide-react';
-import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, formatNaira } from '../lib/constants.ts';
+import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, WHATSAPP_CHANNEL_URL, formatNaira } from '../lib/constants.ts';
 import type { PlatformSettings, Product, PromoCode } from '../types/marketplace.ts';
 
 interface ChatMessage {
@@ -37,6 +37,19 @@ export function SupportChatWidget({ settings, products, promoCodes }: SupportCha
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.length === 1 && prev[0].id === 'welcome'
+        ? [
+            {
+              ...prev[0],
+              text: `Hello! Welcome to ${settings.brandName}. Ask me about foodstuff items, what each product contains, Lagos delivery fees, promo codes, or bulk pricing — and whenever you're ready to order directly, I'll connect you to our phone lines.`,
+            },
+          ]
+        : prev,
+    );
+  }, [settings.brandName]);
 
   useEffect(() => {
     if (!open) return;
@@ -145,7 +158,7 @@ export function SupportChatWidget({ settings, products, promoCodes }: SupportCha
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open customer support chat"
-          className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 z-40 inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#14532D] rounded-full shadow-lg hover:bg-[#166534] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534] focus-visible:ring-offset-2"
+          className="fixed bottom-5 lg:bottom-6 right-4 sm:right-6 z-40 inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#14532D] rounded-full shadow-lg hover:bg-[#166534] hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166534] focus-visible:ring-offset-2"
         >
           <MessageCircle className="w-4 h-4 shrink-0" />
           <span>Ask support</span>
@@ -233,27 +246,38 @@ export function SupportChatWidget({ settings, products, promoCodes }: SupportCha
             )}
           </div>
 
-          {/* Persistent direct order phone lines */}
+          {/* Persistent direct order phone lines & WhatsApp channel */}
           <div className="px-4 py-2.5 bg-[#ECFDF3] border-t border-[#BBF7D0] flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
-            <span className="text-[#14532D] font-medium inline-flex items-center gap-1">
-              <Phone className="w-3 h-3 shrink-0" />
-              Order directly:
-            </span>
-            <div className="flex items-center gap-2.5 font-mono font-semibold tabular-nums">
-              <a
-                href={`tel:${ORDER_PHONE_PRIMARY}`}
-                className="text-[#14532D] hover:underline"
-              >
-                {ORDER_PHONE_PRIMARY}
-              </a>
-              <span className="text-[#86EFAC]" aria-hidden="true">|</span>
-              <a
-                href={`tel:${ORDER_PHONE_SECONDARY}`}
-                className="text-[#14532D] hover:underline"
-              >
-                {ORDER_PHONE_SECONDARY}
-              </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[#14532D] font-medium inline-flex items-center gap-1">
+                <Phone className="w-3 h-3 shrink-0" />
+                Order:
+              </span>
+              <div className="flex items-center gap-1.5 font-mono font-semibold tabular-nums">
+                <a
+                  href={`tel:${ORDER_PHONE_PRIMARY}`}
+                  className="text-[#14532D] hover:underline"
+                >
+                  {ORDER_PHONE_PRIMARY}
+                </a>
+                <span className="text-[#86EFAC]" aria-hidden="true">|</span>
+                <a
+                  href={`tel:${ORDER_PHONE_SECONDARY}`}
+                  className="text-[#14532D] hover:underline"
+                >
+                  {ORDER_PHONE_SECONDARY}
+                </a>
+              </div>
             </div>
+            <a
+              href={WHATSAPP_CHANNEL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold text-[#166534] hover:text-[#14532D] hover:underline whitespace-nowrap"
+            >
+              <MessageCircle className="w-3 h-3 shrink-0" />
+              Join channel
+            </a>
           </div>
 
           {/* Input */}
