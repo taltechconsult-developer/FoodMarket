@@ -1,6 +1,12 @@
 import React, { useEffect } from 'react';
-import { ArrowRight, Minus, Phone, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, formatNaira, getEffectiveUnitPrice } from '../lib/constants.ts';
+import { ArrowRight, MessageCircle, Minus, Phone, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import {
+  ORDER_PHONE_PRIMARY,
+  ORDER_PHONE_SECONDARY,
+  buildCartWhatsAppUrl,
+  formatNaira,
+  getEffectiveUnitPrice,
+} from '../lib/constants.ts';
 import type { AppRoute, CartItem, PlatformSettings, SellerProfile } from '../types/marketplace.ts';
 import { SafeImage } from './UiPrimitives.tsx';
 
@@ -284,6 +290,15 @@ export function CartDrawer({
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
+            <a
+              href={buildCartWhatsAppUrl(cart, subtotal, estDelivery)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-3 text-xs font-semibold text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] rounded-lg hover:bg-[#DCFCE7] transition-colors inline-flex items-center justify-center gap-1.5"
+            >
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              Order cart on WhatsApp
+            </a>
             <p className="text-[11px] text-[#526056] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pt-1">
               <Phone className="w-3 h-3 text-[#166534] shrink-0" />
               <span>Order by phone:</span>

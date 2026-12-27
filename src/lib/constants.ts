@@ -34,6 +34,13 @@ export const IMAGES = {
   plantain: '/assets/real/plantain.jpg',
   freshTomatoesPepper: '/assets/real/fresh_tomatoes_pepper.jpg',
   rawHoney: '/assets/real/raw_honey.jpg',
+  freshCatfish: '/assets/real/fresh_catfish.jpg',
+  panlaFish: '/assets/real/panla_fish.jpg',
+  snail: '/assets/real/snail.jpg',
+  shawaFish: '/assets/real/shawa_fish.jpg',
+  driedPonmo: '/assets/real/dried_ponmo.jpg',
+  milkyKulikuli: '/assets/real/milky_kulikuli.jpg',
+  zoboTea: '/assets/real/zobo_tea.jpg',
 } as const;
 
 export const ORDER_PHONE_PRIMARY = '08070630514';
@@ -233,6 +240,31 @@ export const PANTRY_BUNDLES: FoodBundle[] = [
 export function buildBundleWhatsAppUrl(bundle: FoodBundle): string {
   const itemLines = bundle.items.map((item) => `- ${item.name}: ${item.measure}`).join('\n');
   const message = `Hello FoodMarket, I would like to order the ${bundle.title} (${formatNaira(bundle.price)}):\n${itemLines}\n\nPlease confirm availability and Lagos delivery.`;
+  return `https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildCartWhatsAppUrl(
+  items: {
+    product: {
+      name: string;
+      unit: string;
+      price: number;
+      bulkMinQty?: number;
+      bulkPrice?: number;
+      sellerName: string;
+    };
+    quantity: number;
+  }[],
+  subtotal: number,
+  estimatedDelivery: number,
+): string {
+  const lines = items.map(({ product, quantity }) => {
+    const unitPrice = getEffectiveUnitPrice(product, quantity);
+    return `- ${product.name} (${product.unit}) x${quantity} = ${formatNaira(unitPrice * quantity)} [${product.sellerName}]`;
+  });
+  const deliveryLine = estimatedDelivery === 0 ? 'Free' : formatNaira(estimatedDelivery);
+  const total = subtotal + estimatedDelivery;
+  const message = `Hello FoodMarket, I would like to place this order:\n\n${lines.join('\n')}\n\nSubtotal: ${formatNaira(subtotal)}\nEst. Delivery: ${deliveryLine}\nEst. Total: ${formatNaira(total)}\n\nPlease confirm availability, exact Lagos delivery fee, and payment details.`;
   return `https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
@@ -1054,6 +1086,160 @@ export const DEMO_PRODUCTS: Product[] = [
     isNewArrival: true,
     rating: 4.9,
     reviewCount: 21,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-fresh-catfish',
+    sellerId: 'demo-seller-mile12',
+    sellerName: 'Mile 12 Harvest Co.',
+    categoryId: 'crayfish-seafood',
+    categoryName: 'Crayfish & Dried Seafood',
+    name: 'Fresh Catfish',
+    description: 'Farm-fresh live or freshly cleaned Lagos catfish — plump, meaty, and ready for pepper soup, point-and-kill grill, fisherman stew, or smoking.',
+    price: 7500,
+    unit: '1kg (2–3 medium fish)',
+    minOrderQty: 1,
+    stock: 30,
+    bulkMinQty: 5,
+    bulkPrice: 7000,
+    imageUrl: IMAGES.freshCatfish,
+    location: 'Ketu, Lagos',
+    isNewArrival: true,
+    rating: 4.9,
+    reviewCount: 28,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-panla-fish',
+    sellerId: 'demo-seller-edo-oils',
+    sellerName: 'Bini Pure Oils & Spices',
+    categoryId: 'crayfish-seafood',
+    categoryName: 'Crayfish & Dried Seafood',
+    name: 'Panla (Dried Hake Fish)',
+    description: 'Well-dried, savoury Nigerian panla (hake) fish cuts thoroughly cleaned and sorted. Adds rich aroma to efo riro, ewedu, okra, egusi, and party stews.',
+    price: 6800,
+    unit: '1 Medium pack (500g)',
+    minOrderQty: 1,
+    stock: 44,
+    bulkMinQty: 4,
+    bulkPrice: 6300,
+    imageUrl: IMAGES.panlaFish,
+    location: 'Yaba, Lagos',
+    isNewArrival: true,
+    rating: 4.8,
+    reviewCount: 24,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-snail',
+    sellerId: 'demo-seller-mile12',
+    sellerName: 'Mile 12 Harvest Co.',
+    categoryId: 'crayfish-seafood',
+    categoryName: 'Crayfish & Dried Seafood',
+    name: 'Snail (Giant African Land Snail)',
+    description: 'Large, healthy farm-raised Nigerian giant land snails — rich in protein and sweet, firm meat. Ideal for peppered snail, vegetable soup, and weekend specials.',
+    price: 12000,
+    unit: 'Pack of 6 large snails',
+    minOrderQty: 1,
+    stock: 22,
+    bulkMinQty: 3,
+    bulkPrice: 11200,
+    imageUrl: IMAGES.snail,
+    location: 'Ketu, Lagos',
+    isNewArrival: true,
+    rating: 4.9,
+    reviewCount: 19,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-shawa-fish',
+    sellerId: 'demo-seller-edo-oils',
+    sellerName: 'Bini Pure Oils & Spices',
+    categoryId: 'crayfish-seafood',
+    categoryName: 'Crayfish & Dried Seafood',
+    name: 'Shawa Fish (Smoked)',
+    description: 'Crispy, richly smoked Nigerian shawa fish — full of smoky flavour for soups, porridge beans, yam pottage, and everyday jollof rice.',
+    price: 5500,
+    unit: '1 Pack (5–6 pieces)',
+    minOrderQty: 1,
+    stock: 50,
+    bulkMinQty: 4,
+    bulkPrice: 5100,
+    imageUrl: IMAGES.shawaFish,
+    location: 'Yaba, Lagos',
+    isNewArrival: true,
+    rating: 4.8,
+    reviewCount: 23,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-dried-ponmo',
+    sellerId: 'demo-seller-edo-oils',
+    sellerName: 'Bini Pure Oils & Spices',
+    categoryId: 'crayfish-seafood',
+    categoryName: 'Crayfish & Dried Seafood',
+    name: 'Meat Dried Ponmo (Cow Skin)',
+    description: 'Cleanly processed, thick Nigerian dried ponmo (kpomo/kanda) carefully washed and dried for easy storage. Soaks up flavours wonderfully in efo riro, ogbono, egusi, and peppered sauces.',
+    price: 5000,
+    unit: '1 Pack (500g)',
+    minOrderQty: 1,
+    stock: 42,
+    bulkMinQty: 4,
+    bulkPrice: 4600,
+    imageUrl: IMAGES.driedPonmo,
+    location: 'Yaba, Lagos',
+    isNewArrival: true,
+    rating: 4.9,
+    reviewCount: 31,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-milky-kulikuli',
+    sellerId: 'demo-seller-ijebu-pantry',
+    sellerName: 'Ijebu Roots Pantry',
+    categoryId: 'packaged-food',
+    categoryName: 'Packaged Food Products',
+    name: 'Milky Kulikuli (Crunchy Groundnut Snack)',
+    description: 'Sweet, crisp milky Nigerian kulikuli freshly crafted from roasted groundnuts, milk, and light spice. Perfect partner for cold soaked garri, office snacking, or kids’ lunchboxes.',
+    price: 2800,
+    unit: '1 Sealed pouch (350g)',
+    minOrderQty: 1,
+    stock: 65,
+    bulkMinQty: 5,
+    bulkPrice: 2500,
+    imageUrl: IMAGES.milkyKulikuli,
+    location: 'Lekki, Lagos',
+    isNewArrival: true,
+    rating: 4.9,
+    reviewCount: 29,
+    status: 'approved',
+    isDemo: true,
+  },
+  {
+    id: 'demo-prod-zobo-tea',
+    sellerId: 'demo-seller-ijebu-pantry',
+    sellerName: 'Ijebu Roots Pantry',
+    categoryId: 'packaged-food',
+    categoryName: 'Packaged Food Products',
+    name: 'Zobo Tea (Dried Hibiscus Leaves)',
+    description: 'Sun-dried, deep-red whole Hibiscus sabdariffa (zobo) petals cleanly sorted with zero sand or stems. Brew hot herbal tea or chilled Nigerian zobo drink with ginger, pineapple, and cloves.',
+    price: 2400,
+    unit: '1 Pack (250g)',
+    minOrderQty: 1,
+    stock: 58,
+    bulkMinQty: 5,
+    bulkPrice: 2100,
+    imageUrl: IMAGES.zoboTea,
+    location: 'Lekki, Lagos',
+    isNewArrival: true,
+    rating: 4.9,
+    reviewCount: 26,
     status: 'approved',
     isDemo: true,
   },
