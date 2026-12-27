@@ -864,70 +864,168 @@ export function CheckoutPage({
     setError('');
     setSubmitting(true);
     try {
-      const splitRes = await fetch('/api/orders/calculate-split', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          commissionRate: settings.commissionRate,
-          defaultDeliveryFee: settings.defaultDeliveryFee,
-          freeDeliveryThreshold: settings.freeDeliveryThreshold,
-          zoneDeliveryFee: zone.fee,
-          ...(appliedPromo
-            ? {
-                promo: {
-                  code: appliedPromo.code,
-                  discountType: appliedPromo.discountType,
-                  value: appliedPromo.value,
-                  minOrderAmount: appliedPromo.minOrderAmount,
-                },
-              }
+      const sanitizedItems = cart.map(({ product, quantity }) => {
+        const rawImage = typeof product.imageUrl === 'string' ? product.imageUrl : '';
+        const safeImage = rawImage.length <= 500 ? rawImage : '';
+        const sellerDelivery = sellers.find((s) => s.id === product.sellerId)?.deliveryFee;
+        return {
+          productId: product.id,
+          sellerId: product.sellerId,
+          sellerName: product.sellerName,
+          name: product.name,
+          unit: product.unit,
+          imageUrl: safeImage,
+          price: Math.max(1, Math.round(Number(product.price) || 0)),
+          ...(product.bulkMinQty && product.bulkMinQty > 0
+            ? { bulkMinQty: Math.round(product.bulkMinQty) }
             : {}),
-          items: cart.map(({ product, quantity }) => ({
-            productId: product.id,
-            sellerId: product.sellerId,
-            sellerName: product.sellerName,
-            name: product.name,
-            unit: product.unit,
-            imageUrl: product.imageUrl,
-            price: product.price,
-            ...(product.bulkMinQty ? { bulkMinQty: product.bulkMinQty } : {}),
-            ...(product.bulkPrice ? { bulkPrice: product.bulkPrice } : {}),
-            quantity,
-            deliveryFee: sellers.find((s) => s.id === product.sellerId)?.deliveryFee,
-          })),
-        }),
+          ...(product.bulkPrice && product.bulkPrice > 0
+            ? { bulkPrice: Math.round(product.bulkPrice) }
+            : {}),
+          quantity: Math.max(1, Math.round(quantity)),
+          ...(sellerDelivery !== undefined && sellerDelivery >= 0
+            ? { deliveryFee: Math.round(sellerDelivery) }
+            : {}),
+        };
       });
-      if (!splitRes.ok) {
-        throw new Error('Could not calculate multi-vendor order split.');
-      }
-      const split = (await splitRes.json()) as {
-        commissionRate: number;
-        subtotal: number;
-        deliveryFee: number;
-        total: number;
-        commissionTotal: number;
-        vendorSubOrders: {
-          sellerId: string;
-          sellerName: string;
-          subtotal: number;
-          deliveryFee: number;
-          grossAmount: number;
-          commissionRate: number;
-          commissionAmount: number;
-          netSellerAmount: number;
-          items: {
-            productId: string;
-            name: string;
-            unit: string;
-            imageUrl: string;
-            price: number;
-            quantity: number;
-            lineTotal: number;
+
+      const buildLocalSplit = () => {
+        const rate = settings.commissionRate / 100;
+        const vendorMap = new Map<
+          string,
+          {
+            sellerId: string;
+            sellerName: string;
+            subtotal: number;
+            deliveryFee: number;
+            grossAmount: number;
+            commissionRate: number;
             commissionAmount: number;
             netSellerAmount: number;
-          }[];
-        }[];
+            items: {
+              productId: string;
+              name: string;
+              unit: string;
+              imageUrl: string;
+              price: number;
+              quantity: number;
+              lineTotal: number;
+              commissionAmount: number;
+              netSellerAmount: number;
+            }[];
+          }
+        >();
+
+        for (const item of sanitizedItems) {
+          const unitPrice =
+            item.bulkMinQty && item.bulkPrice && item.quantity >= item.bulkMinQty
+              ? item.bulkPrice
+              : item.price;
+          const lineTotal = Math.round(unitPrice * item.quantity);
+          const itemCommission = Math.round(lineTotal * rate);
+          const itemNet = lineTotal - itemCommission;
+
+          let group = vendorMap.get(item.sellerId);
+          if (!group) {
+            group = {
+              sellerId: item.sellerId,
+              sellerName: item.sellerName,
+              subtotal: 0,
+              deliveryFee: zone.fee ?? item.deliveryFee ?? settings.defaultDeliveryFee,
+              grossAmount: 0,
+              commissionRate: settings.commissionRate,
+              commissionAmount: 0,
+              netSellerAmount: 0,
+              items: [],
+            };
+            vendorMap.set(item.sellerId, group);
+          }
+
+          group.subtotal += lineTotal;
+          group.commissionAmount += itemCommission;
+          group.netSellerAmount += itemNet;
+          group.items.push({
+            productId: item.productId,
+            name: item.name,
+            unit: item.unit,
+            imageUrl: item.imageUrl,
+            price: unitPrice,
+            quantity: item.quantity,
+            lineTotal,
+            commissionAmount: itemCommission,
+            netSellerAmount: itemNet,
+          });
+        }
+
+        const vendorSubOrders = Array.from(vendorMap.values());
+        const subtotal = vendorSubOrders.reduce((acc, g) => acc + g.subtotal, 0);
+        const qualifiesFreeDelivery =
+          settings.freeDeliveryThreshold > 0 && subtotal >= settings.freeDeliveryThreshold;
+
+        for (const group of vendorSubOrders) {
+          if (qualifiesFreeDelivery) {
+            group.deliveryFee = 0;
+          }
+          group.grossAmount = group.subtotal + group.deliveryFee;
+        }
+
+        const deliveryFee = vendorSubOrders.reduce((acc, g) => acc + g.deliveryFee, 0);
+        let discountAmount = 0;
+        if (appliedPromo && appliedPromo.active && subtotal >= appliedPromo.minOrderAmount) {
+          discountAmount =
+            appliedPromo.discountType === 'percent'
+              ? Math.min(subtotal, Math.round((subtotal * Math.min(50, appliedPromo.value)) / 100))
+              : Math.min(subtotal, Math.round(appliedPromo.value));
+        }
+        const commissionTotal = vendorSubOrders.reduce((acc, g) => acc + g.commissionAmount, 0);
+        const total = Math.max(0, subtotal + deliveryFee - discountAmount);
+
+        return {
+          commissionRate: settings.commissionRate,
+          subtotal,
+          deliveryFee,
+          total,
+          commissionTotal,
+          vendorSubOrders,
+        };
       };
+
+      type SplitResult = ReturnType<typeof buildLocalSplit>;
+      let split: SplitResult | null = null;
+
+      try {
+        const splitRes = await fetch('/api/orders/calculate-split', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            commissionRate: settings.commissionRate,
+            defaultDeliveryFee: settings.defaultDeliveryFee,
+            freeDeliveryThreshold: settings.freeDeliveryThreshold,
+            zoneDeliveryFee: zone.fee,
+            ...(appliedPromo
+              ? {
+                  promo: {
+                    code: appliedPromo.code,
+                    discountType: appliedPromo.discountType,
+                    value: appliedPromo.value,
+                    minOrderAmount: appliedPromo.minOrderAmount,
+                  },
+                }
+              : {}),
+            items: sanitizedItems,
+          }),
+        });
+        const contentType = splitRes.headers.get('content-type') || '';
+        if (splitRes.ok && contentType.includes('application/json')) {
+          split = (await splitRes.json()) as SplitResult;
+        }
+      } catch {
+        // Static hosts (e.g. Netlify) have no /api server; fall back cleanly to local calculation.
+      }
+
+      if (!split) {
+        split = buildLocalSplit();
+      }
 
       const cleanSenderName = senderName.trim().slice(0, 80);
       const cleanSenderBank = senderBank.trim().slice(0, 60);
@@ -943,33 +1041,49 @@ export function CheckoutPage({
         paymentReference = cleanTransferRef.length >= 3 ? cleanTransferRef : fallbackRef;
         initMode = 'bank_transfer';
       } else {
-        const initRes = await fetch('/api/payments/paystack/initialize', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email,
-            amountNaira: split.total,
-            orderNumber: 'PENDING',
-            customerName,
-            paymentMethod,
-            callbackUrl: window.location.origin,
-            metadata: { vendorCount: split.vendorSubOrders.length },
-          }),
-        });
-        const initData = (await initRes.json()) as {
-          mode?: string;
-          reference?: string;
-          authorizationUrl?: string;
-          message?: string;
-          error?: string;
-        };
-        if (!initRes.ok || !initData.reference) {
-          throw new Error(initData.error || 'Could not initialize payment reference.');
+        let initHandled = false;
+        try {
+          const initRes = await fetch('/api/payments/paystack/initialize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email,
+              amountNaira: split.total,
+              orderNumber: 'PENDING',
+              customerName,
+              paymentMethod,
+              callbackUrl: window.location.origin,
+              metadata: { vendorCount: split.vendorSubOrders.length },
+            }),
+          });
+          const contentType = initRes.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const initData = (await initRes.json()) as {
+              mode?: string;
+              reference?: string;
+              authorizationUrl?: string;
+              message?: string;
+              error?: string;
+            };
+            if (!initRes.ok || !initData.reference) {
+              throw new Error(initData.error || 'Could not initialize payment reference.');
+            }
+            paymentReference = initData.reference;
+            initMode = initData.mode || 'configuration_required';
+            authorizationUrl = initData.authorizationUrl;
+            initMessage = initData.message;
+            initHandled = true;
+          }
+        } catch (payErr) {
+          if (payErr instanceof Error && payErr.message && !payErr.message.includes('fetch')) {
+            throw payErr;
+          }
         }
-        paymentReference = initData.reference;
-        initMode = initData.mode || 'configuration_required';
-        authorizationUrl = initData.authorizationUrl;
-        initMessage = initData.message;
+        if (!initHandled) {
+          paymentReference = `FM-PS-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+          initMode = 'configuration_required';
+          initMessage = `Your order is saved! Online card checkout is currently unavailable on this host — please complete payment via Direct Bank Transfer or confirm on WhatsApp / phone (${ORDER_PHONE_PRIMARY}).`;
+        }
       }
 
       const bankNoteParts: string[] = [];
