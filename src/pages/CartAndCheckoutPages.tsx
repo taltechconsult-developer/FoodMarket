@@ -1123,7 +1123,7 @@ export function CheckoutPage({
         total: split.total,
         commissionTotal: split.commissionTotal,
         vendorSubOrders: split.vendorSubOrders,
-        isDemo: cart.some((c) => c.product.isDemo),
+        isDemo: false,
       });
 
       let proofUploaded = false;

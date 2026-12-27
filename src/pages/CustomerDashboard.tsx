@@ -345,7 +345,7 @@ export function CustomerDashboard({
                   <div className="px-6 py-4 bg-[#F8F9F7] border-b border-[#E4E7E2] flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="font-mono text-sm font-semibold text-[#142018]">
-                        {order.orderNumber} {order.isDemo ? '· Demo' : ''}
+                        {order.orderNumber}
                       </p>
                       <p className="text-xs text-[#526056] mt-0.5">
                         {formatDate(order.createdAt)} · {order.city}, {order.state} · Ref: {order.paymentReference}
