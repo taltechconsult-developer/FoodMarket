@@ -556,7 +556,7 @@ app.post('/api/chat', chatLimiter, async (req: Request, res: Response) => {
   }
 
   const { messages, context } = parsed.data;
-  const brand = context?.brandName || 'FoodMarket';
+  const brand = context?.brandName || 'FoodMarkets';
   const freeThreshold = context?.freeDeliveryThreshold ?? 120000;
   const catalogText =
     context?.catalog && context.catalog.length > 0
@@ -670,7 +670,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`FoodMarket server listening on http://0.0.0.0:${PORT}`);
+    console.log(`FoodMarkets server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

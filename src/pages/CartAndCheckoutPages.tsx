@@ -605,7 +605,7 @@ export function CheckoutPage({
               {hasOfficialBank && (
                 <div className="bg-white border border-[#BBF7D0] rounded-xl p-4 space-y-2.5 text-xs">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#166534]">
-                    Official FoodMarket Transfer Account
+                    Official FoodMarkets Transfer Account
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -650,7 +650,7 @@ export function CheckoutPage({
 
               <ol className="text-xs text-[#142018] space-y-1.5 pl-4 list-decimal">
                 {!hasOfficialBank && (
-                  <li>Confirm our verified FoodMarket account details on WhatsApp or by calling our order lines.</li>
+                  <li>Confirm our verified FoodMarkets account details on WhatsApp or by calling our order lines.</li>
                 )}
                 <li>Transfer the exact amount of <strong className="font-mono tabular-nums">{formatNaira(confirmation.total)}</strong> using reference <strong className="font-mono">{confirmation.reference}</strong>.</li>
                 <li>Send your transfer receipt or sender name so our team marks your order paid and dispatches your vendor sub-orders.</li>
@@ -669,7 +669,7 @@ export function CheckoutPage({
                 <a
                   href={`https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(
                     [
-                      `Hello FoodMarket, I've placed a Direct Bank Transfer order and would like to confirm payment.`,
+                      `Hello FoodMarkets, I've placed a Direct Bank Transfer order and would like to confirm payment.`,
                       ``,
                       `Order number: ${confirmation.orderNumber}`,
                       `Payment reference: ${confirmation.reference}`,

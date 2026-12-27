@@ -47,7 +47,7 @@ export function ProductDetailPage({
     ? `${window.location.origin}/product/${encodeURIComponent(product.id)}`
     : '';
   const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(
-    `${product.name} (${product.unit}) — ${formatNaira(product.price)} on FoodMarket:\n${shareUrl}`,
+    `${product.name} (${product.unit}) — ${formatNaira(product.price)} on FoodMarkets:\n${shareUrl}`,
   )}`;
 
   const handleCopyLink = () => {
@@ -396,7 +396,7 @@ export function ProductDetailPage({
                 </p>
               ) : customerOrderIds.length === 0 ? (
                 <p className="text-sm text-[#526056]">
-                  Reviews are reserved for customers with a completed order on FoodMarket.
+                  Reviews are reserved for customers with a completed order on FoodMarkets.
                 </p>
               ) : (
                 <form onSubmit={handleReviewSubmit} className="space-y-4">

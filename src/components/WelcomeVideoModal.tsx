@@ -37,11 +37,11 @@ const WELCOME_SCENES: WelcomeScene[] = [
     id: 'welcome',
     image: IMAGES.hero,
     motionClass: 'fm-kb-zoom-in',
-    eyebrow: 'Welcome to FoodMarket',
+    eyebrow: 'Welcome to FoodMarkets',
     headline: 'Fresh Nigerian foodstuff, delivered cleanly across Lagos.',
     caption: 'Skip market traffic and order trusted staples straight to your doorstep.',
     voiceScript:
-      'Welcome to FoodMarket. Fresh Nigerian foodstuff, delivered cleanly across Lagos. Skip market traffic and order trusted staples straight to your doorstep.',
+      'Welcome to FoodMarkets. Fresh Nigerian foodstuff, delivered cleanly across Lagos. Skip market traffic and order trusted staples straight to your doorstep.',
     durationMs: 7500,
   },
   {
@@ -85,7 +85,7 @@ const WELCOME_SCENES: WelcomeScene[] = [
     headline: 'Online, WhatsApp, or direct phone call.',
     caption: `Call ${ORDER_PHONE_PRIMARY} or ${ORDER_PHONE_SECONDARY} · Mon – Sat, 8:00 AM – 6:00 PM.`,
     voiceScript:
-      'Order online, on WhatsApp, or call us directly on 0807, 063, 0514, or 0818, 512, 4969. We are open Monday to Saturday, 8 AM to 6 PM. Start shopping with FoodMarket today.',
+      'Order online, on WhatsApp, or call us directly on 0807, 063, 0514, or 0818, 512, 4969. We are open Monday to Saturday, 8 AM to 6 PM. Start shopping with FoodMarkets today.',
     durationMs: 9500,
   },
 ];

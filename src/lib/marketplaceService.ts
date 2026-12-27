@@ -140,7 +140,7 @@ export async function syncUserProfile(user: {
     }
     const profile: UserProfile = {
       uid: user.uid,
-      fullName: (user.displayName || user.email?.split('@')[0] || 'FoodMarket Customer').slice(0, 120),
+      fullName: (user.displayName || user.email?.split('@')[0] || 'FoodMarkets Customer').slice(0, 120),
       email: user.email || '',
       phone: '',
       role: user.isAdminEmail ? 'admin' : 'customer',

@@ -375,7 +375,7 @@ export default function App() {
     });
     setUserProfile(isAdminEmail ? { ...profile, role: 'admin' } : profile);
     await loadUserExtras(fbUser.uid);
-    showToast('Email verified! Welcome to FoodMarket.');
+    showToast('Email verified! Welcome to FoodMarkets.');
     return true;
   };
 

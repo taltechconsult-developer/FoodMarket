@@ -23,7 +23,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 
   componentDidCatch(error: Error) {
-    console.error('FoodMarket UI boundary caught error:', error);
+    console.error('FoodMarkets UI boundary caught error:', error);
   }
 
   render() {
@@ -44,7 +44,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#166534] rounded-lg hover:bg-[#14532D] transition-colors whitespace-nowrap"
             >
               <RefreshCw className="w-4 h-4" />
-              Reload FoodMarket
+              Reload FoodMarkets
             </button>
           </div>
         </div>

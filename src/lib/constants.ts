@@ -239,7 +239,7 @@ export const PANTRY_BUNDLES: FoodBundle[] = [
 
 export function buildBundleWhatsAppUrl(bundle: FoodBundle): string {
   const itemLines = bundle.items.map((item) => `- ${item.name}: ${item.measure}`).join('\n');
-  const message = `Hello FoodMarket, I would like to order the ${bundle.title} (${formatNaira(bundle.price)}):\n${itemLines}\n\nPlease confirm availability and Lagos delivery.`;
+  const message = `Hello FoodMarkets, I would like to order the ${bundle.title} (${formatNaira(bundle.price)}):\n${itemLines}\n\nPlease confirm availability and Lagos delivery.`;
   return `https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
@@ -264,7 +264,7 @@ export function buildCartWhatsAppUrl(
   });
   const deliveryLine = estimatedDelivery === 0 ? 'Free' : formatNaira(estimatedDelivery);
   const total = subtotal + estimatedDelivery;
-  const message = `Hello FoodMarket, I would like to place this order:\n\n${lines.join('\n')}\n\nSubtotal: ${formatNaira(subtotal)}\nEst. Delivery: ${deliveryLine}\nEst. Total: ${formatNaira(total)}\n\nPlease confirm availability, exact Lagos delivery fee, and payment details.`;
+  const message = `Hello FoodMarkets, I would like to place this order:\n\n${lines.join('\n')}\n\nSubtotal: ${formatNaira(subtotal)}\nEst. Delivery: ${deliveryLine}\nEst. Total: ${formatNaira(total)}\n\nPlease confirm availability, exact Lagos delivery fee, and payment details.`;
   return `https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
@@ -361,7 +361,7 @@ export const PRODUCT_UNITS = [
 ];
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
-  brandName: 'FoodMarket',
+  brandName: 'FoodMarkets',
   logoUrl: IMAGES.logo,
   tagline: 'Fresh Nigerian foodstuff delivered from verified Lagos vendors.',
   supportEmail: 'support@foodmarket.ng',
@@ -1262,7 +1262,7 @@ export const TESTIMONIALS = [
     role: 'Restaurant Operations Lead',
     location: 'Victoria Island, Lagos',
     quote:
-      'FoodMarket replaced our chaotic weekly market runs. Having clear Naira unit weights, separate vendor sub-orders, and verified receipts saves our kitchen six hours every week.',
+      'FoodMarkets replaced our chaotic weekly market runs. Having clear Naira unit weights, separate vendor sub-orders, and verified receipts saves our kitchen six hours every week.',
   },
   {
     name: 'Folake Balogun',

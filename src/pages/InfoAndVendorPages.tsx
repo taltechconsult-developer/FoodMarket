@@ -256,7 +256,7 @@ export function InfoPage({
       ],
     },
     {
-      groupTitle: 'Refunds & Selling on FoodMarket',
+      groupTitle: 'Refunds & Selling on FoodMarkets',
       items: [
         {
           q: 'What if an item arrives damaged, spoiled, or short in weight?',

@@ -124,14 +124,14 @@ export function CustomBundleBuilder({
   const whatsAppUrl = useMemo(() => {
     if (selectedItems.length === 0) {
       const emptyMsg =
-        'Hello FoodMarket, I would like help building a custom Derica & Paint food bundle. Delivery available in Lagos.';
+        'Hello FoodMarkets, I would like help building a custom Derica & Paint food bundle. Delivery available in Lagos.';
       return `https://wa.me/${WHATSAPP_ORDER_NUMBER}?text=${encodeURIComponent(emptyMsg)}`;
     }
     const lines = selectedItems.map(
       (item) => `- ${item.qty} × ${item.name} (${item.measure}) — ${formatNaira(item.lineTotal)}`,
     );
     const message = [
-      'Hello FoodMarket, I would like to order this custom bundle:',
+      'Hello FoodMarkets, I would like to order this custom bundle:',
       '',
       ...lines,
       '',

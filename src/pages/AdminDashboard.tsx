@@ -1294,7 +1294,7 @@ export function AdminDashboard({
                   customerId: chatSub.customerId,
                   sellerId: chatSub.sellerId,
                   senderId: adminUser.uid,
-                  senderName: 'FoodMarket Support',
+                  senderName: 'FoodMarkets Support',
                   senderRole: 'admin',
                   body: chatBody,
                 });

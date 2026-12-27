@@ -188,7 +188,7 @@ export function getRouteTitle(
   route: AppRoute,
   ctx: { brandName: string; products: Product[]; sellers: SellerProfile[] },
 ): string {
-  const brand = ctx.brandName?.trim() || 'FoodMarket';
+  const brand = ctx.brandName?.trim() || 'FoodMarkets';
   switch (route.page) {
     case 'home':
       return `${brand} — Nigerian Foodstuff Marketplace & Lagos Delivery`;
