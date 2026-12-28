@@ -1378,7 +1378,7 @@ export function CheckoutPage({
                 </span>
               </div>
               <p className="text-[11px] text-[#526056]">
-                Order before 12:00 PM for same-day Lagos delivery. Orders placed after noon roll over to the next available morning slot.
+                Order before 12:00 PM for same-day Lagos delivery. Orders placed after noon roll over to the next morning slot. Fresh market-day batch deliveries run every <strong className="text-[#142018]">Wednesday &amp; Saturday</strong>.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {deliveryDates.map((d) => (

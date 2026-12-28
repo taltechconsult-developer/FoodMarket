@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   ArrowRight,
+  Calendar,
   Leaf,
   MessageCircle,
   Package,
@@ -395,14 +396,83 @@ export function HomePage({
               </p>
             </div>
             <div className="text-left sm:text-right shrink-0">
-              <p className="text-xs font-medium text-[#166534] whitespace-nowrap">
-                Delivery available in Lagos
+              <p className="text-xs font-medium text-[#166534] inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                Market-day deliveries: Wed &amp; Sat
               </p>
-              {latestMarketDate && (
-                <p className="text-[11px] text-[#6B776F] mt-0.5">
-                  Market prices updated {latestMarketDate} · Confirmed for 24 hrs
+              <p className="text-[11px] text-[#6B776F] mt-0.5">
+                {latestMarketDate
+                  ? `Prices updated ${latestMarketDate} · Daily dispatch before 12 noon`
+                  : 'Order before 12 noon for same-day Lagos dispatch'}
+              </p>
+            </div>
+          </div>
+        </ScrollReveal>
+
+        {/* Featured Low-Risk First-Time Starter Basket */}
+        <ScrollReveal delay={40}>
+          <div className="mb-8 bg-gradient-to-br from-[#14532D] to-[#166534] text-white rounded-2xl overflow-hidden shadow-[0_18px_40px_-20px_rgba(20,83,45,0.45)] grid grid-cols-1 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-5 relative min-h-[200px] lg:min-h-0">
+              <SafeImage
+                src={IMAGES.hero}
+                alt="Starter Nigerian foodstuff basket with rice, beans, palm oil, garri, and crayfish"
+                fallbackTitle="Try-Us Starter Basket"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#BBF7D0] mb-2">
+                  New to {settings.brandName}? Start small
                 </p>
-              )}
+                <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+                  <h3 className="font-display text-2xl sm:text-[1.7rem] font-semibold leading-tight text-white">
+                    Try-Us Starter Basket
+                  </h3>
+                  <span className="font-mono text-2xl font-bold text-[#FDE68A] tabular-nums">
+                    {formatNaira(20000)}
+                  </span>
+                </div>
+                <p className="text-sm text-white/85 leading-relaxed mb-4 max-w-xl">
+                  Test our quality, weighing accuracy, and delivery speed before your bigger monthly restock. Packed fresh for our next Wednesday or Saturday market-day run (or same-day before noon).
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-xs text-white/95">
+                  <p>· Rice <span className="text-[#BBF7D0]">1 Paint</span></p>
+                  <p>· Honey Beans <span className="text-[#BBF7D0]">2 Derica</span></p>
+                  <p>· Crispy Garri <span className="text-[#BBF7D0]">½ Paint</span></p>
+                  <p>· Red Palm Oil <span className="text-[#BBF7D0]">1 Litre</span></p>
+                  <p>· Smoked Crayfish <span className="text-[#BBF7D0]">2 Derica</span></p>
+                  <p>· Seasoning <span className="text-[#BBF7D0]">1 Pack</span></p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  href={buildBundleWhatsAppUrl({
+                    id: 'bundle-starter-try-us',
+                    title: 'Try-Us Starter Basket',
+                    price: 20000,
+                    items: [
+                      { name: 'Rice', measure: '1 Paint' },
+                      { name: 'Honey Beans', measure: '2 Derica' },
+                      { name: 'Crispy Garri', measure: '½ Paint' },
+                      { name: 'Red Palm Oil', measure: '1 Litre' },
+                      { name: 'Smoked Crayfish', measure: '2 Derica' },
+                      { name: 'Seasoning', measure: '1 Pack' },
+                    ],
+                    productIds: [],
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#14532D] bg-[#FDE68A] rounded-lg hover:bg-[#FCD34D] active:scale-[0.98] transition-all"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  Order Starter Basket
+                </a>
+                <span className="text-xs text-white/80">
+                  Use code <strong className="font-mono text-white">WELCOME5</strong> at web checkout
+                </span>
+              </div>
             </div>
           </div>
         </ScrollReveal>
@@ -485,7 +555,7 @@ export function HomePage({
           <div className="mt-6 bg-[#ECFDF3] border border-[#BBF7D0] rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-sm text-[#142018] leading-relaxed">
               <strong className="font-semibold text-[#14532D]">How to Order:</strong>{' '}
-              Pick your bundle, Click Order, We confirm on WhatsApp, You pay and we deliver. Delivery available in Lagos
+              Pick a bundle, tap Order to confirm on WhatsApp, pay via bank transfer, and we deliver across Lagos (daily before 12 noon · fresh batch market days every <strong>Wed &amp; Sat</strong>).
             </p>
             <div className="flex flex-wrap items-center gap-3 text-xs font-mono font-semibold text-[#14532D] shrink-0 tabular-nums">
               <a href={`tel:${ORDER_PHONE_PRIMARY}`} className="hover:underline">
