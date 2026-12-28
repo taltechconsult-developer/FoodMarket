@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { isSafeUrl } from '../lib/constants.ts';
 import type { AppRoute, UserProfile } from '../types/marketplace.ts';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface NavbarProps {
   brandName: string;
@@ -430,6 +431,10 @@ export function Navbar({
               </button>
             </>
           )}
+
+          <div className="pt-1.5">
+            <PWAInstallButton brandName={brandName} variant="menu" />
+          </div>
         </nav>
       )}
     </header>

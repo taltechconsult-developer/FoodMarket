@@ -596,8 +596,8 @@ export function CheckoutPage({
                   </p>
                   <p className="text-xs text-[#14532D]/90 leading-relaxed mt-1">
                     {hasOfficialBank
-                      ? 'Transfer the exact order total to our official account below, include your payment reference in the narration, and confirm on WhatsApp for fast dispatch.'
-                      : 'No Paystack card required. Tap the WhatsApp button below to confirm our official bank account details before transferring, or to let our team verify a transfer you have already sent.'}
+                      ? 'Transfer the exact total to the official account below and include your payment reference in the narration. We confirm transfers within 15–30 minutes (8 AM – 6 PM) and dispatch immediately.'
+                      : 'No card required. Tap WhatsApp below to confirm our official account details before transferring — we verify transfers within 15–30 minutes (8 AM – 6 PM) for fast dispatch.'}
                   </p>
                 </div>
               </div>
@@ -652,8 +652,8 @@ export function CheckoutPage({
                 {!hasOfficialBank && (
                   <li>Confirm our verified FoodMarkets account details on WhatsApp or by calling our order lines.</li>
                 )}
-                <li>Transfer the exact amount of <strong className="font-mono tabular-nums">{formatNaira(confirmation.total)}</strong> using reference <strong className="font-mono">{confirmation.reference}</strong>.</li>
-                <li>Send your transfer receipt or sender name so our team marks your order paid and dispatches your vendor sub-orders.</li>
+                <li>Transfer the exact amount of <strong className="font-mono tabular-nums">{formatNaira(confirmation.total)}</strong> and paste <strong className="font-mono">{confirmation.reference}</strong> in the narration.</li>
+                <li>Upload your receipt below or tap WhatsApp — our desk confirms within <strong>15–30 minutes</strong> (8 AM – 6 PM) and dispatches your order.</li>
               </ol>
 
               {(confirmation.senderName || confirmation.senderBank || confirmation.enteredTransferRef) && (
@@ -743,7 +743,7 @@ export function CheckoutPage({
               </div>
 
               <p className="text-[11px] text-[#526056]">
-                This order stays saved as awaiting verification until our team confirms receipt of your transfer.
+                Orders placed before 12 noon with confirmed payment qualify for same-day Lagos delivery. Transfers made after 6 PM are confirmed first thing the next morning.
               </p>
             </div>
           ) : confirmation.authorizationUrl ? (
@@ -1368,9 +1368,17 @@ export function CheckoutPage({
             </div>
 
             <div className="pt-2 border-t border-[#ECEFE9] space-y-3">
-              <p className="text-xs font-semibold text-[#142018] flex items-center gap-1.5">
-                <Calendar className="w-4 h-4 text-[#166534]" />
-                Choose delivery day &amp; time window
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#142018] flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-[#166534]" />
+                  Choose delivery day &amp; time window
+                </p>
+                <span className="text-[11px] font-medium text-[#14532D] bg-[#ECFDF3] border border-[#BBF7D0] px-2.5 py-0.5 rounded-md">
+                  Cut-off: 12 noon for same-day Lagos
+                </span>
+              </div>
+              <p className="text-[11px] text-[#526056]">
+                Order before 12:00 PM for same-day Lagos delivery. Orders placed after noon roll over to the next available morning slot.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {deliveryDates.map((d) => (
@@ -1425,13 +1433,13 @@ export function CheckoutPage({
                 [
                   {
                     id: 'bank_transfer',
-                    title: 'Direct Bank Transfer (No card needed)',
-                    desc: 'Pay from your bank app and confirm receipt on WhatsApp',
+                    title: 'Direct Bank Transfer (Recommended · Fastest)',
+                    desc: 'No card needed — confirmed within 15–30 mins (8 AM – 6 PM) via receipt upload or WhatsApp',
                   },
                   {
                     id: 'paystack',
                     title: 'Paystack Checkout',
-                    desc: 'Debit card, bank transfer, USSD, or QR',
+                    desc: 'Bank transfer, USSD, or card (falls back to Direct Bank Transfer if unavailable)',
                   },
                   {
                     id: 'card',
@@ -1468,13 +1476,13 @@ export function CheckoutPage({
                 <div className="flex items-start gap-2.5">
                   <Building2 className="w-4 h-4 text-[#166534] shrink-0 mt-0.5" />
                   <div className="text-xs text-[#526056] leading-relaxed">
-                    <p className="font-semibold text-[#142018] mb-0.5">How Direct Bank Transfer works</p>
+                    <p className="font-semibold text-[#142018] mb-0.5">Direct Bank Transfer — confirmed within 15–30 mins</p>
                     <p>
                       {hasOfficialBank ? (
                         <>
-                          Transfer your order total of{' '}
+                          Transfer the exact total of{' '}
                           <strong className="font-mono text-[#142018] tabular-nums">{formatNaira(summary.total)}</strong>{' '}
-                          to our official account below, then place your order to receive your payment reference for WhatsApp confirmation.
+                          to our official account below (8 AM – 6 PM verification). Upload your receipt below or tap WhatsApp after placing your order for immediate dispatch.
                         </>
                       ) : (
                         <>
@@ -1486,7 +1494,7 @@ export function CheckoutPage({
                           <a href={`tel:${ORDER_PHONE_SECONDARY}`} className="font-mono text-[#166534] hover:underline tabular-nums">
                             {ORDER_PHONE_SECONDARY}
                           </a>{' '}
-                          before you transfer.
+                          and verifies transfers within 15–30 mins (8 AM – 6 PM).
                         </>
                       )}
                     </p>
@@ -1601,7 +1609,7 @@ export function CheckoutPage({
 
             <p className="text-xs text-[#526056] flex items-center gap-1.5 pt-1">
               <ShieldCheck className="w-4 h-4 text-[#166534] shrink-0" />
-              Bank transfers are verified by our order desk before dispatch. Paystack payments are confirmed strictly on the server.
+              Bank transfers are verified within 15–30 mins (8 AM – 6 PM) before dispatch. Only transfer to the official FoodMarkets account shown above.
             </p>
           </section>
         </div>

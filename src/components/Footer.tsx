@@ -2,6 +2,7 @@ import React from 'react';
 import { MessageCircle, Phone } from 'lucide-react';
 import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, WHATSAPP_CHANNEL_URL, isSafeUrl } from '../lib/constants.ts';
 import type { AppRoute, PlatformSettings } from '../types/marketplace.ts';
+import { PWAInstallButton } from './PWAInstallButton.tsx';
 
 interface FooterProps {
   settings: PlatformSettings;
@@ -52,7 +53,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   {ORDER_PHONE_SECONDARY}
                 </a>
               </div>
-              <div className="pt-3">
+              <div className="pt-3 flex flex-col gap-2">
                 <a
                   href={WHATSAPP_CHANNEL_URL}
                   target="_blank"
@@ -62,6 +63,7 @@ export function Footer({ settings, onNavigate }: FooterProps) {
                   <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                   Follow WhatsApp Channel
                 </a>
+                <PWAInstallButton brandName={settings.brandName} variant="footer" />
               </div>
             </div>
           </div>

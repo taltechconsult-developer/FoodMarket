@@ -270,8 +270,8 @@ export function CartDrawer({
                 </dd>
               </div>
             </dl>
-            <p className="text-[11px] text-[#6B776F]">
-              Exact Lagos zone delivery and promo vouchers apply at checkout.
+            <p className="text-[11px] text-[#6B776F] leading-relaxed">
+              Order before 12 noon for same-day Lagos delivery. Bank transfers confirmed within 15–30 mins.
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <button

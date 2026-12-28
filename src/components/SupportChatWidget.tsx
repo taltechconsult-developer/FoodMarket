@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Phone, Send, X } from 'lucide-react';
-import { ORDER_PHONE_PRIMARY, ORDER_PHONE_SECONDARY, WHATSAPP_CHANNEL_URL, formatNaira } from '../lib/constants.ts';
+import {
+  LAGOS_DELIVERY_ZONES,
+  ORDER_PHONE_PRIMARY,
+  ORDER_PHONE_SECONDARY,
+  WHATSAPP_CHANNEL_URL,
+  formatNaira,
+} from '../lib/constants.ts';
 import type { PlatformSettings, Product, PromoCode } from '../types/marketplace.ts';
 
 interface ChatMessage {
@@ -21,6 +27,153 @@ const STARTER_QUESTIONS = [
   'Do you offer bulk prices or promo codes?',
   'How can I order directly by phone?',
 ];
+
+const STOP_WORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'on', 'with', 'at', 'by', 'from',
+  'is', 'are', 'was', 'were', 'be', 'do', 'does', 'did', 'can', 'could', 'would', 'should',
+  'will', 'what', 'which', 'who', 'where', 'when', 'how', 'why', 'much', 'many', 'cost',
+  'price', 'prices', 'contain', 'contains', 'ingredients', 'about', 'tell', 'me', 'you',
+  'your', 'have', 'sell', 'stock', 'available', 'buy', 'get', 'want', 'need', 'order',
+  'please', 'pls', 'kindly', 'hi', 'hello', 'hey', 'good', 'there', 'this', 'that', 'it',
+]);
+
+function buildLocalSupportReply(
+  rawQuery: string,
+  settings: PlatformSettings,
+  products: Product[],
+  promoCodes: PromoCode[],
+): string {
+  const q = rawQuery.toLowerCase().trim();
+  const brand = settings.brandName || 'FoodMarkets';
+  const phoneLine = `Call or WhatsApp us on ${ORDER_PHONE_PRIMARY} or ${ORDER_PHONE_SECONDARY}`;
+
+  // Greeting only
+  if (/^(hi|hello|hey|good\s+(morning|afternoon|evening)|howdy|sannu|eku\s+\w+)[!. ]*$/i.test(q)) {
+    return `Hello! Welcome to ${brand}. I can help with product prices and details, Lagos delivery fees, active promo codes, bulk pricing, or bank transfer info. What would you like to know?\n\n${phoneLine}.`;
+  }
+
+  // Contact / phone / WhatsApp / channel
+  if (/(phone|call|number|whatsapp|channel|contact|reach|speak|human|agent|support line|direct)/i.test(q)) {
+    return `You can reach ${brand} directly on:\n• Primary line / WhatsApp: ${ORDER_PHONE_PRIMARY}\n• Secondary line: ${ORDER_PHONE_SECONDARY}\n• Email: ${settings.supportEmail}\n• WhatsApp Channel (fresh drops & deals): ${WHATSAPP_CHANNEL_URL}`;
+  }
+
+  // Delivery fees & Lagos zones
+  if (/(deliver|delivery|shipping|dispatch|lekki|ajah|ikeja|yaba|surulere|gbagada|ogba|maryland|magodo|festac|ikorodu|badagry|victoria island|\bvi\b|ikoyi|mainland|island|interstate|outside lagos|abuja|ogun|ibadan)/i.test(q)) {
+    const matchedZones = LAGOS_DELIVERY_ZONES.filter((z) => {
+      if (z.cities.some((c) => q.includes(c.toLowerCase()))) return true;
+      if (z.id === 'island' && (q.includes(' vi') || q.startsWith('vi') || q.includes('island'))) return true;
+      if (z.id === 'mainland' && q.includes('mainland')) return true;
+      if (z.id === 'lekki-ajah' && (q.includes('lekki') || q.includes('ajah'))) return true;
+      if (z.id === 'outskirts' && (q.includes('ikorodu') || q.includes('badagry'))) return true;
+      if (z.id === 'interstate' && /(interstate|outside lagos|abuja|ogun|ibadan|port harcourt|kano)/i.test(q)) return true;
+      return false;
+    });
+
+    const zonesToShow = matchedZones.length > 0 ? matchedZones : LAGOS_DELIVERY_ZONES;
+    const zoneLines = zonesToShow
+      .map((z) => {
+        const areas = z.cities.length > 0 ? ` (${z.cities.slice(0, 4).join(', ')}${z.cities.length > 4 ? '...' : ''})` : '';
+        return `• ${z.label}${areas}: ${formatNaira(z.fee)}`;
+      })
+      .join('\n');
+
+    return `Here are ${brand}'s delivery rates:\n${zoneLines}\n\nOrders from ${formatNaira(settings.freeDeliveryThreshold)} and above qualify for FREE Lagos delivery. ${settings.deliveryPolicy ? `\n${settings.deliveryPolicy}` : ''}\n\n${phoneLine} to arrange urgent delivery.`;
+  }
+
+  // Promo codes / discounts
+  if (/(promo|code|coupon|discount|welcome5|offer|deal|save)/i.test(q) && !/(bulk|wholesale|event|party|cater)/i.test(q)) {
+    const activePromos = promoCodes.filter((p) => p.active);
+    if (activePromos.length > 0) {
+      const promoLines = activePromos
+        .slice(0, 5)
+        .map((p) => `• ${p.code}: ${p.description}`)
+        .join('\n');
+      return `Active promo codes on ${brand}:\n${promoLines}\n\nEnter your code at checkout before making payment. Also follow our WhatsApp Channel for flash deals: ${WHATSAPP_CHANNEL_URL}`;
+    }
+    return `You can check our Special Offers section in the shop for current discounts, or follow our WhatsApp Channel for fresh weekly deals: ${WHATSAPP_CHANNEL_URL}`;
+  }
+
+  // Bulk / wholesale / event orders
+  if (/(bulk|wholesale|event|wedding|party|cater|restaurant|bag|bags|resell|quote)/i.test(q)) {
+    const bulkItems = products.filter((p) => p.bulkMinQty && p.bulkPrice).slice(0, 4);
+    const bulkLines = bulkItems
+      .map((p) => `• ${p.name}: ${formatNaira(p.bulkPrice!)} each (min ${p.bulkMinQty} ${p.unit}s)`)
+      .join('\n');
+    return `Yes! ${brand} offers bulk and wholesale discounts for homes, events, restaurants, and caterers.\n${bulkLines ? `\nSample bulk tiers:\n${bulkLines}\n` : ''}\nSubmit your list on our Bulk & Event Quotes page, or ${phoneLine} for a custom quote.`;
+  }
+
+  // Payment / bank transfer / Paystack
+  if (/(pay|payment|transfer|bank|account|paystack|card|proof|receipt|pos|cash|cod)/i.test(q)) {
+    const hasBank = settings.bankName && settings.accountNumber && settings.accountName;
+    const bankDetails = hasBank
+      ? `\n\nDirect Bank Transfer details:\n• Bank: ${settings.bankName}\n• Account Name: ${settings.accountName}\n• Account Number: ${settings.accountNumber}`
+      : '';
+    return `We accept Direct Bank Transfer (upload your transfer proof right after checkout for fast confirmation) and Paystack online checkout.${bankDetails}\n\nNeed help confirming a transfer? ${phoneLine}.`;
+  }
+
+  // Order tracking
+  if (/(track|where is my order|status|my order|receipt|fm-)/i.test(q)) {
+    return `To track your order, open the "Track an order" page from the menu and enter your order number (e.g., FM-2026-XXXXXX) — or sign in to view your full order history and printable receipt.\n\nFor live dispatch updates, ${phoneLine}.`;
+  }
+
+  // Product catalog search
+  const tokens = q
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+
+  if (tokens.length > 0) {
+    const scored = products
+      .map((p) => {
+        const nameL = p.name.toLowerCase();
+        const categoryL = (p.categoryName || '').toLowerCase();
+        const unitL = (p.unit || '').toLowerCase();
+        const descL = (p.description || '').toLowerCase();
+        const sellerL = (p.sellerName || '').toLowerCase();
+        let score = 0;
+
+        for (const t of tokens) {
+          if (nameL.includes(t)) score += 6;
+          else if (categoryL.includes(t)) score += 3;
+          else if (descL.includes(t)) score += 2;
+          else if (unitL.includes(t) || sellerL.includes(t)) score += 1;
+        }
+        return { product: p, score };
+      })
+      .filter((entry) => entry.score >= 2)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    if (scored.length > 0) {
+      const itemsText = scored
+        .map(({ product: p }) => {
+          const bulkNote =
+            p.bulkMinQty && p.bulkPrice
+              ? ` | Bulk: ${formatNaira(p.bulkPrice)} (min ${p.bulkMinQty})`
+              : '';
+          const stockNote = p.stock > 0 ? 'In stock' : 'Currently out of stock';
+          const shortDesc = (p.description || '').trim().slice(0, 180);
+          return `• ${p.name} — ${formatNaira(p.price)} (${p.unit})${bulkNote}\n  Seller: ${p.sellerName} · ${stockNote}${shortDesc ? `\n  ${shortDesc}${p.description && p.description.length > 180 ? '...' : ''}` : ''}`;
+        })
+        .join('\n\n');
+
+      return `Here is what I found in our ${brand} catalog:\n\n${itemsText}\n\nReady to order? Add to cart on the site or ${phoneLine}.`;
+    }
+  }
+
+  // Fallback mentioning bulk/promo if both were in the query
+  if (/(promo|code|discount|offer)/i.test(q)) {
+    const activePromos = promoCodes.filter((p) => p.active);
+    const promoText = activePromos.length
+      ? activePromos.map((p) => `${p.code} (${p.description})`).join(', ')
+      : 'check our Special Offers section';
+    return `We offer bulk pricing on selected bags/packs as well as promo codes: ${promoText}.\n\nAsk about a specific item (like Ofada rice, catfish, honey beans, or palm oil) or ${phoneLine}.`;
+  }
+
+  // Friendly general fallback
+  const popular = products.slice(0, 4).map((p) => `${p.name} (${formatNaira(p.price)})`).join(', ');
+  return `I'm happy to help! You can ask me about:\n• Any product price or details (e.g., ${popular})\n• Lagos delivery fees (free over ${formatNaira(settings.freeDeliveryThreshold)})\n• Promo codes, bulk quotes & bank transfer instructions\n• Order tracking\n\nFor direct orders or quick help, ${phoneLine} or follow our WhatsApp Channel: ${WHATSAPP_CHANNEL_URL}`;
+}
 
 export function SupportChatWidget({ settings, products, promoCodes }: SupportChatWidgetProps) {
   const [open, setOpen] = useState(false);
@@ -85,6 +238,8 @@ export function SupportChatWidget({ settings, products, promoCodes }: SupportCha
     setError('');
     setLoading(true);
 
+    let replyText = '';
+
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
@@ -119,31 +274,30 @@ export function SupportChatWidget({ settings, products, promoCodes }: SupportCha
         }),
       });
 
-      const data = (await response.json()) as { reply?: string; error?: string };
-      if (!response.ok || !data.reply) {
-        throw new Error(
-          data.error ||
-            `Could not reach support right now. Please call ${ORDER_PHONE_PRIMARY} or ${ORDER_PHONE_SECONDARY}.`,
-        );
+      const contentType = response.headers.get('content-type') || '';
+      if (response.ok && contentType.includes('application/json')) {
+        const data = (await response.json()) as { reply?: string };
+        if (data.reply) {
+          replyText = data.reply;
+        }
       }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: data.reply!,
-        },
-      ]);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : `Unable to send message right now. Please call ${ORDER_PHONE_PRIMARY} or ${ORDER_PHONE_SECONDARY}.`,
-      );
-    } finally {
-      setLoading(false);
+    } catch {
+      // Static hosts (e.g. Netlify) or offline mode fall back to the local catalog responder below.
     }
+
+    if (!replyText) {
+      replyText = buildLocalSupportReply(text, settings, products, promoCodes);
+    }
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `a-${Date.now()}`,
+        role: 'assistant',
+        text: replyText,
+      },
+    ]);
+    setLoading(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {

@@ -54,6 +54,7 @@ import { Navbar } from './components/Navbar.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { Footer } from './components/Footer.tsx';
 import { SupportChatWidget } from './components/SupportChatWidget.tsx';
+import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { WelcomeVideoModal } from './components/WelcomeVideoModal.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { ShopPage } from './pages/ShopPage.tsx';
@@ -672,7 +673,7 @@ export default function App() {
           <div className="bg-[#14532D] text-white/95 text-xs">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4">
               <p className="truncate">
-                Free Lagos delivery over{' '}
+                Order before <strong className="font-medium">12 noon</strong> for same-day Lagos delivery · Free over{' '}
                 <strong className="font-mono font-medium">{formatNaira(settings.freeDeliveryThreshold)}</strong>
                 <span className="hidden md:inline">
                   {' '}· Order lines:{' '}
@@ -684,7 +685,7 @@ export default function App() {
                     {ORDER_PHONE_SECONDARY}
                   </a>
                 </span>
-                <span className="hidden lg:inline"> · Code <strong className="font-mono font-medium">WELCOME5</strong></span>
+                <span className="hidden xl:inline"> · Code <strong className="font-mono font-medium">WELCOME5</strong></span>
               </p>
               <button
                 type="button"
@@ -753,6 +754,8 @@ export default function App() {
           products={products}
           promoCodes={promoCodes}
         />
+
+        <OfflineIndicator />
 
         <WelcomeVideoModal
           open={welcomeVideoOpen}
