@@ -79,6 +79,12 @@ export const LAGOS_CITIES = [
 
 export const LAGOS_DELIVERY_ZONES = [
   {
+    id: 'ikorodu',
+    label: 'Ikorodu (Local Dispatch)',
+    fee: 1500,
+    cities: ['Ikorodu'],
+  },
+  {
     id: 'mainland',
     label: 'Lagos Mainland',
     fee: 2000,
@@ -98,9 +104,9 @@ export const LAGOS_DELIVERY_ZONES = [
   },
   {
     id: 'outskirts',
-    label: 'Ikorodu & Badagry',
+    label: 'Badagry & Far Outskirts',
     fee: 4500,
-    cities: ['Ikorodu', 'Badagry'],
+    cities: ['Badagry'],
   },
   {
     id: 'interstate',
@@ -111,11 +117,16 @@ export const LAGOS_DELIVERY_ZONES = [
 ];
 
 export function getDeliveryZone(state: string, city: string) {
-  if (state !== 'Lagos') return LAGOS_DELIVERY_ZONES[4];
+  if (state !== 'Lagos') {
+    return (
+      LAGOS_DELIVERY_ZONES.find((z) => z.id === 'interstate') ||
+      LAGOS_DELIVERY_ZONES[LAGOS_DELIVERY_ZONES.length - 1]
+    );
+  }
   const found = LAGOS_DELIVERY_ZONES.find((z) =>
     z.cities.some((c) => c.toLowerCase() === city.toLowerCase()),
   );
-  return found || LAGOS_DELIVERY_ZONES[0];
+  return found || LAGOS_DELIVERY_ZONES[1];
 }
 
 export interface FoodBundleItem {

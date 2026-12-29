@@ -64,7 +64,8 @@ function buildLocalSupportReply(
       if (z.id === 'island' && (q.includes(' vi') || q.startsWith('vi') || q.includes('island'))) return true;
       if (z.id === 'mainland' && q.includes('mainland')) return true;
       if (z.id === 'lekki-ajah' && (q.includes('lekki') || q.includes('ajah'))) return true;
-      if (z.id === 'outskirts' && (q.includes('ikorodu') || q.includes('badagry'))) return true;
+      if (z.id === 'ikorodu' && q.includes('ikorodu')) return true;
+      if (z.id === 'outskirts' && q.includes('badagry')) return true;
       if (z.id === 'interstate' && /(interstate|outside lagos|abuja|ogun|ibadan|port harcourt|kano)/i.test(q)) return true;
       return false;
     });

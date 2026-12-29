@@ -29,6 +29,7 @@ import type { AppRoute, Category, MarketPriceItem, PlatformSettings, Product, Se
 import { ProductCard, SafeImage } from '../components/UiPrimitives.tsx';
 import { ScrollReveal } from '../components/ScrollReveal.tsx';
 import { CustomBundleBuilder } from '../components/CustomBundleBuilder.tsx';
+import { LagosDeliveryChecker } from '../components/LagosDeliveryChecker.tsx';
 
 interface HomePageProps {
   settings: PlatformSettings;
@@ -570,6 +571,12 @@ export function HomePage({
         </ScrollReveal>
 
         <CustomBundleBuilder marketPrices={marketPrices} />
+
+        <ScrollReveal delay={80}>
+          <div className="mt-12">
+            <LagosDeliveryChecker settings={settings} onNavigate={onNavigate} />
+          </div>
+        </ScrollReveal>
       </section>
 
       {/* Categories & Weekly Offers Band */}

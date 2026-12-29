@@ -1134,9 +1134,9 @@ export function AdminDashboard({
                   <input type="number" min={0} max={50} step={0.5} value={formSettings.commissionRate} onChange={(e) => setFormSettings({ ...formSettings, commissionRate: Number(e.target.value) })} className="w-full px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg tabular-nums" />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[#526056] mb-1">Brand logo URL</label>
-                <div className="flex items-center gap-3">
+              <div className="space-y-3">
+                <label className="block text-xs font-medium text-[#526056]">Brand logo URL</label>
+                <div className="flex flex-wrap items-center gap-3">
                   {formSettings.logoUrl && (
                     <span className="w-10 h-10 rounded-lg overflow-hidden bg-[#14532D] border border-[#E4E7E2] shrink-0 block">
                       <img
@@ -1151,8 +1151,47 @@ export function AdminDashboard({
                     value={formSettings.logoUrl || ''}
                     onChange={(e) => setFormSettings({ ...formSettings, logoUrl: e.target.value })}
                     placeholder="/src/assets/images/foodmarket_logo_1797931956289.jpg"
-                    className="flex-1 px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
+                    className="flex-1 min-w-[200px] px-3 py-2 text-sm bg-[#F8F9F7] border border-[#D4DAD0] rounded-lg"
                   />
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-[#F8F9F7] border border-[#E4E7E2] rounded-xl p-4">
+                  <img
+                    src="/foodmarkets-logo.png"
+                    alt="FoodMarkets green basket logo (720×720 PNG)"
+                    className="w-32 h-32 rounded-xl border border-[#D4DAD0] bg-[#0C4E28] shrink-0"
+                  />
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-[#142018]">Google Business Profile Logo (720×720 PNG)</p>
+                    <p className="text-xs text-[#526056] leading-relaxed">
+                      Tap the button below to save it. If your browser blocks downloads inside the preview, simply <strong>long-press (phone)</strong> or <strong>right-click (computer)</strong> the green basket image and choose <strong>Save image</strong>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await fetch('/foodmarkets-logo.png');
+                          if (!res.ok) throw new Error('Missing logo file');
+                          const blob = await res.blob();
+                          const blobUrl = URL.createObjectURL(blob);
+                          const link = document.createElement('a');
+                          link.href = blobUrl;
+                          link.download = 'foodmarkets-logo.png';
+                          document.body.appendChild(link);
+                          link.click();
+                          link.remove();
+                          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+                          setFeedback('Logo downloaded! If it did not start, right-click or long-press the green basket image to save it.');
+                        } catch {
+                          setFeedback('Could not auto-download here — please right-click or long-press the green basket image and choose Save image.');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#14532D] rounded-lg hover:bg-[#166534] transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download logo (720×720 PNG)
+                    </button>
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

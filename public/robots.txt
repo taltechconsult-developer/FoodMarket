@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /seller-dashboard
+Disallow: /customer-dashboard
+Disallow: /checkout
+Disallow: /auth
+
+Sitemap: https://foodmarkets.com.ng/sitemap.xml
